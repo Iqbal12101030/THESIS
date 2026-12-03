@@ -1,11 +1,7 @@
-# Data management
+# Data inventory
 
-No observational datasets are included in this repository.
+This directory is reserved for documenting candidate datasets, sources, coverage, units, datums, usage rights, and later acquisition decisions.
 
-- `data/raw/` (gitignored): original files kept unchanged, with permission records.
-- `data/processed/` (gitignored): generated, reproducible model inputs.
-- `outputs/` (gitignored): experiment results.
+**No datasets have been selected for the thesis or added to this repository.** No field measurements or processed data should be assumed available.
 
-For future datasets, record source/provider, DOI, dates, geographic coverage, horizontal/vertical datum, units, quality/uncertainty, license or use permission, preprocessing and calibration-versus-validation role.
-
-Do not commit restricted field surveys, private credentials, or correspondence without authorization.
+Do not upload restricted data without permission.
