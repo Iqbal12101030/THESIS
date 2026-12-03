@@ -52,21 +52,31 @@ def cases():
 
 def run_python(state,name):
     s=SimpleNamespace(**copy.deepcopy(state))
-    METHODS[name](s,1)
-    return vars(s)
+    error = None
+    try:
+        METHODS[name](s,1)
+    except IndexError:
+        error = 'IndexOutOfRange'
+    return dict(vars(s), __error=error)
 
 def source():
     lines=(ROOT/"references/cem2d-v1.1/CEM2D_v1-1_CODE.cs").read_text(encoding="utf-8").splitlines()
     methods="\n".join("\n".join(lines[a-1:b]) for a,b in [(13889,16680),(16681,17617),(17618,18239)])
-    return harness_source().replace("    static object ReadValue(JsonElement j, Type t) {",
+    code = harness_source().replace("    static object ReadValue(JsonElement j, Type t) {",
         "int HaveSinks, hit; int[] SinkX; double lost;\n"+methods+
         "\n    static object ReadValue(JsonElement j, Type t) {")
+    code = code.replace("            foreach(var op in doc.RootElement.GetProperty(\"ops\").EnumerateArray()) {", "            string error=null;\n            foreach(var op in doc.RootElement.GetProperty(\"ops\").EnumerateArray()) {")
+    code = code.replace("                method.Invoke(h,args);", "                try { method.Invoke(h,args); } catch(TargetInvocationException e) when(e.InnerException is IndexOutOfRangeException) { error=\"IndexOutOfRange\"; }")
+    code = code.replace("            Console.WriteLine(JsonSerializer.Serialize(output));", "            output[\"__error\"]=error;\n            Console.WriteLine(JsonSerializer.Serialize(output));")
+    return code
 
 class HistoricalAdjustmentTests(unittest.TestCase):
     def test_python_cases(self):
         for i,(s,name) in enumerate(cases()):
             with self.subTest(case=i,name=name):
-                run_python(s,name)
+                result=run_python(s,name)
+                expected_error = 'IndexOutOfRange' if s['Y'][1]==2 and name!='AdjustShore_1234' else None
+                self.assertEqual(result['__error'],expected_error)
 
     def test_reference_parity(self):
         dotnet=shutil.which("dotnet")
