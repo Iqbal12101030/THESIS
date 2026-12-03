@@ -1,0 +1,29 @@
+name: CEM2D Python parity
+on:
+  push:
+    branches: [python-port-stage-1]
+  pull_request:
+    paths:
+      - 'src/cem2d_python/**'
+      - 'tests/test_cem2d_wave_transport.py'
+      - 'references/cem2d-v1.1/CEM2D_v1-1_CODE.cs'
+      - '.github/workflows/cem2d-parity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Test Python against original CSharp
+        env:
+          REQUIRE_CSHARP: '1'
+        run: python -m unittest discover -s tests -p test_cem2d_wave_transport.py -v
