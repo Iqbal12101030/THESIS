@@ -1,0 +1,30 @@
+name: Author DEM differential benchmark
+on:
+  push:
+    branches: [python-port-final-verification]
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: Numerical timesteps (3651 includes counter 3650)
+        default: '30'
+        required: true
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Download official checksum-verified archive
+        run: python tools/inspect_author_outputs.py "$RUNNER_TEMP/cem2d-author"
+      - name: Compare both numerical engines on author DEM
+        env:
+          STEPS: ${{ inputs.steps || '30' }}
+        run: python tools/run_author_benchmark.py "$RUNNER_TEMP/cem2d-author/MODEL_OUTPUTS-selected.zip" --steps "$STEPS"
