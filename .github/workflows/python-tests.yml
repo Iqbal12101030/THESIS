@@ -1,7 +1,7 @@
 name: CEM2D Python tests
 on:
   push:
-    branches: [main, python-only-cleanup]
+    branches: [main, python-only-cleanup, group-scientific-model]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -12,8 +12,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Run Python regression tests
         run: python -m unittest discover -s tests -p 'test_cem2d*.py' -v
+
+      - name: Check exact equivalence of structural reorganization
+        if: github.ref_name == 'group-scientific-model'
+        run: python tools/verify_model_reorganization.py

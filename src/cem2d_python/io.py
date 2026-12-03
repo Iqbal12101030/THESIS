@@ -29,3 +29,24 @@ def write_dem(path, s, header):
         for y in range(s.ymax-1, -1, -1):
             f.write(" ".join(str(s.TElevationDomain[x][y])
                              for x in range(s.xDisplayStart, s.xDisplayEnd))+"\n")
+
+
+def real_wave_in(s):
+    """Read cyclic angle/period/height triples as in RealWaveIn()."""
+    from pathlib import Path
+    if s.autorestart == 1:
+        s.readwavename = f"INPUT_FILES/WaveClimate/WaveClimate_{s.Restart_count}.dat"
+    else:
+        s.readwavename = s.wave_filename
+    if s.counter == 0:
+        s.realWave_Content = " ".join(Path(s.readwavename).read_text().split())
+        s.realWave_Split = s.realWave_Content.split(" ")
+        s.Wavecount = 0
+    if s.Wavecount == len(s.realWave_Split):
+        s.Wavecount = 0
+    s.WaveAngleIn = float(s.realWave_Split[s.Wavecount])
+    s.Wavecount += 1
+    s.WavePeriodIn = float(s.realWave_Split[s.Wavecount])
+    s.Wavecount += 1
+    s.WaveHeightIn = float(s.realWave_Split[s.Wavecount])
+    s.Wavecount += 1

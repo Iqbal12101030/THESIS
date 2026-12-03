@@ -2,7 +2,7 @@
 
 **Active workspace is Python-only.** This is a GPL v3 derivative reference implementation, not the independent BaCEM model proposed in the thesis. Original CEM2D v1.1 © 2019 Chloe Leach. [License](../../references/cem2d-v1.1/LICENSE-GPL-3.0.txt) and [provenance](../../references/cem2d-v1.1/README.md).
 
-Study [model.py](model.py) for the active numerical sequence, state and physical calculations. Other modules: optional.py (inactive rock weathering/overwash), legacy.py and legacy_adjustment.py (historical alternatives), runtime.py (pure Python seed replay), compat.py (original compatibility utilities), io.py and reporting.py (data and reports), gui.py (Tkinter).
+**Study [model.py](model.py) first.** The six numbered groups cover the scientific decisions and equations. Software and grid plumbing are now separated into grid.py (shoreline/rock search and grid helpers), state.py (array allocation), engine.py (run control), io.py (file reading/writing), reporting.py (reports) and gui.py (Tkinter). The model's actual numerical order is in `advance_morphology()`; the wrapper `advance_wave_cycle()` delegates runtime scheduling. Optional and historical science stays in optional.py, legacy.py and legacy_adjustment.py; these are not required for studying the active baseline. See [research responsibilities](../../AGENTS.md).
 
 ## Run from repository root
 
@@ -27,4 +27,4 @@ The complete earlier C#–Python differential harnesses, original sources, and d
 - [Author DEM benchmark](https://github.com/Iqbal12101030/THESIS/actions/runs/47072955117): initialization, 1, 10 and 30 steps, 2,757,276 scalar comparisons, 1e-12 relative/absolute tolerance.
 - [Long benchmark run](https://github.com/Iqbal12101030/THESIS/actions/runs/47073303931): separate 3,651-timestep comparison; consult its status and logs.
 
-The Python implementation is unchanged by the Python-only repository cleanup. Historical equivalence results apply to the tested domain. Exact reproduction of the uploaded executable's historical outputs, original random forcing and complete Windows GUI has not been established. No Bangladesh-specific physics or field validation has been performed. The output DEM uses CEM2D's internal model datum.
+The Python equations and original numerical sequence are unchanged by the structural reorganization. See the one-time exact regression check in `tools/verify_model_reorganization.py`. Historical equivalence results apply to the tested domain. Exact reproduction of the uploaded executable's historical outputs, original random forcing and complete Windows GUI has not been established. No Bangladesh-specific physics or field validation has been performed. The output DEM uses CEM2D's internal model datum.
