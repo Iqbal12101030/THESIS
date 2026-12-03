@@ -62,7 +62,7 @@ def make_state(seed):
     r = random.Random(seed)
     width, height, length = 10, 10, 24
     s = dict(TotalBeachCells=6, TotalRockCells=0, MaxBeachLength=length,
-             xmax=6, ymax=height, pbEnd=width, xDisplayStart=2, xDisplayEnd=8,
+             xmax=5, ymax=height, pbEnd=width, xDisplayStart=2, xDisplayEnd=7,
              CellWidth=100, InitialDepth=10, InitBeach=3, DepthShoreface=10,
              MaxDist=12, counter=seed % 3, FlowZeroCount=3, Resuldata_freq=3650,
              autorestart=0, Restart_count=1, NextX=-2, NextY=-2, BehindX=-2,
