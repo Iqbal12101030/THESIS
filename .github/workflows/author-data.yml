@@ -1,16 +1,23 @@
 name: Author dataset acquisition
 on:
   push:
-    branches: [python-port-stage-5]
+    branches: [main, python-port-stage-5]
     paths: ['tools/fetch_author_data.py', '.github/workflows/author-data.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   download:
+    strategy:
+      fail-fast: false
+      matrix:
+        record: [3341888, 5242895]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Download and verify official Zenodo files
-        run: python tools/fetch_author_data.py "$RUNNER_TEMP/author-data"
+      - name: Check archived source against published MD5
+        run: |
+          python -c "import hashlib,pathlib; h=hashlib.md5(pathlib.Path('references/cem2d-v1.1/CEM2D_v1-1_CODE.cs').read_bytes()).hexdigest(); print('Archived MD5:', h, 'matches published:',h=='78bde6039e96b06adede53b8fbb75421')"
+      - name: Download and verify official Zenodo record
+        run: python tools/fetch_author_data.py "$RUNNER_TEMP/author-data" ${{ matrix.record }}

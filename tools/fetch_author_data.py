@@ -14,7 +14,10 @@ def open_url(url):
 def main():
     output=Path(sys.argv[1] if len(sys.argv)>1 else "author-data")
     output.mkdir(parents=True,exist_ok=True)
-    for record in RECORDS:
+    records = (int(sys.argv[2]),) if len(sys.argv)>2 else RECORDS
+    if any(record not in RECORDS for record in records):
+        raise ValueError('Select the published CEM2D source or dataset record')
+    for record in records:
         with open_url(f"https://zenodo.org/api/records/{record}") as response:
             metadata=json.load(response)
         print(record,metadata.get("metadata",{}).get("title"))

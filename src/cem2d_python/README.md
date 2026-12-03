@@ -55,6 +55,12 @@ Author data: the official CEM2D paper identifies dataset DOI 10.5281/zenodo.5242
 
 Stage 5 verification: [Actions run 47069230091](https://github.com/Iqbal12101030/THESIS/actions/runs/47069230091) passed all 19 tests, adding 86 optional/legacy cases and 257,914 scalar comparisons. The original data acquisition attempt [47069230405](https://github.com/Iqbal12101030/THESIS/actions/runs/47069230405) timed out; no author dataset results were obtained.
 
-## Stage 6 — remaining historical shoreline adjustment (verification pending)
+## Stage 6 — remaining historical shoreline adjustment (verified in tested domain)
 
 `legacy_adjustment.py` transcribes the three remaining historical variants. The oldest routine's forward goto labels are preserved with local exception-based jumps, and the loops and conditional order are unchanged. These routines are not invoked by the active model; tests are against their exact archived C# methods, with no change to the source. The historical diagnostics and runtime remain distinct from the primary model.
+
+Stage 6 verification: [Actions run 47070009493](https://github.com/Iqbal12101030/THESIS/actions/runs/47070009493) passed all 21 tests, including 114 historical adjustment cases and 1,872,336 scalar comparisons. Two deliberately invalid edge cases reproduce original C# index exceptions with equivalent Python exceptions; valid cases match numerical state. Combined parity: 1,626 cases, 2,919,749 scalar comparisons and 10,104 reporting tokens. No C# files changed. This does not establish equivalence of the complete Windows executable, runtime UI, or every possible input.
+
+## Author benchmark data status
+
+Official data DOI: https://doi.org/10.5281/zenodo.5242895. Source: https://doi.org/10.5281/zenodo.3341888. QuickStart: https://sourceforge.net/projects/coastline-evolution-model-2d/files/. The source-record download attempt timed out; the SourceForge download also failed from the execution environment. The separate dataset request is now an independent CI job, so source-record failure does not prevent it. Run `python tools/fetch_author_data.py /path/to/downloads 5242895` on a network with Zenodo access. Files above 25 MiB require explicit manual acquisition. No actual author data have been obtained or used yet. For author-data verification, retain their DEM, forcing and parameter files, published outputs and provenance; run identical forcing and numerical settings without fitting any port coefficients, and compare cellwise elevation, volumes, shoreline positions and reported metrics. Calibration/independent validation for BaCEM is a separate scientific task, not machine-learning training of the CEM2D translation.
