@@ -15,3 +15,13 @@ python -m unittest discover -s tests -p test_cem2d_wave_transport.py -v
 For mandatory direct comparison, install .NET 8 SDK and set REQUIRE_CSHARP=1 in the shell before running. See the GitHub Actions workflow for the same gate. Standard-library Python only.
 
 No changes to physical equations for Bangladesh have been made.
+
+## Stage 2 — scientific core conversion (verification pending)
+
+The expanded model retains C# field names for a simple mutable state object; rectangular grids use `grid[x][y]`. New routines cover shoreline tracing (tidal and non-tidal, including optional rock boundary), orientation, shadowing, transport selection, flow limitation, adjustment, wet/dry classification, volume/elevation updates, slope redistribution, shoreface distance, periodic boundaries, optional sources and array reset. The repetitive neighbour-selection branches are transcribed directly from the original source. Original quirks are deliberately preserved, including the three-neighbour redistribution loops and sweep order.
+
+The stage-2 differential test builds the exact original routines in an isolated C# harness. It compares state arrays and scalars with the Python results using relative and absolute tolerances of 1e-12. The stage-1 tests remain mandatory. Numerical portions of AdjustShore and VolumeRecal are ported; diagnostic text output is not yet ported. The valid-domain comparison does not establish parity for out-of-range grid indices, invalid inputs, or every possible initial state.
+
+Still pending: complete initialization and main loop, random-number and wave-input handling, sweep scheduling, optional coastal processes not yet converted, full input/output, desktop UI, full-run verification. No BaCEM-specific physics changes have been made.
+
+Run all tests: `python -m unittest discover -s tests -p 'test_cem2d*.py' -v`.
