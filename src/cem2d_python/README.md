@@ -26,7 +26,7 @@ Still pending: complete initialization and main loop, random-number and wave-inp
 
 Run all tests: `python -m unittest discover -s tests -p 'test_cem2d*.py' -v`.
 
-## Stage 3 — headless initialization and numerical timestep (verification pending)
+## Stage 3 — headless initialization and numerical timestep (verified in tested domain)
 
 The port now includes explicit state allocation, numerical DEM initialization, the original water-level array formulas, all four wave-selection modes, cyclic file-based wave input, sweep scheduling, the optional sink algorithm, and the numerical portion of the CEMmain timestep. The original C# program remains archived and unchanged.
 
@@ -36,4 +36,4 @@ python -m src.cem2d_python path/to/dem.asc --steps 10 --height 0.6 --period 8 --
 ```
 The final grid is in CEM2D's internal model datum, not a geographic vertical datum. No Bangladesh dataset or parameters have been selected. This CLI is not a replica of the original Windows GUI.
 
-The differential simulation harness extracts original load_DEM, CEMmain, forcing and sweep routines. GUI/reporting methods are stubbed, original numerical methods are not changed, and random draws are injected identically. Python's default RNG has the same discrete distribution but does not reproduce the original .NET random sequence. The original hardcoded DEM filename is replaced by an explicit grid argument. Original runtime-specific diagnostic files, GUI events, restart/exit behaviour and inactive/legacy routines remain outside the verified numerical port.
+Verification: [Actions run 47066665682](https://github.com/Iqbal12101030/THESIS/actions/runs/47066665682) at commit `98d5d38012f9afe907b041c46c21fb51b5e3a199` passed all 14 test groups, including 19 initialization/timestep cases and 183,955 scalar comparisons. All prior stage-1 and stage-2 parity checks also passed. The differential simulation harness extracts original load_DEM, CEMmain, forcing and sweep routines. GUI/reporting methods are stubbed, original numerical methods are not changed, and random draws are injected identically. Python's default RNG has the same discrete distribution but does not reproduce the original .NET random sequence. The original hardcoded DEM filename is replaced by an explicit grid argument. Original runtime-specific diagnostic files, GUI events, restart/exit behaviour and inactive/legacy routines remain outside the verified numerical port.
