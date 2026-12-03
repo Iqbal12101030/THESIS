@@ -1649,3 +1649,288 @@ def find_next_rock_cell(s, x, y, z):
             s.BehindRockY = s.NextRockY - 1
             s.BehindRockX = s.NextRockX
             return
+
+# Stage 3: headless setup, wave forcing, and numerical time integration.
+
+def create_state(xmax, ymax, cell_width=100, initial_depth=10, init_beach=25):
+    """Allocate the original grid and shoreline arrays without Windows Forms."""
+    from types import SimpleNamespace
+    if xmax < 6 or ymax < 5:
+        raise ValueError("Grid is too small for CEM2D boundary/search routines")
+    s = SimpleNamespace(xmax=xmax, ymax=ymax, pbEnd=2*xmax,
+                        xDisplayStart=xmax//2, xDisplayEnd=(3*xmax)//2,
+                        MaxBeachLength=xmax*ymax, CellWidth=cell_width,
+                        InitialDepth=initial_depth, InitBeach=init_beach,
+                        DepthShoreface=10, ShelfSlope=0.1, ShorefaceSlope=0.01,
+                        WDThreshold=0.005, maxDomainDepth=0.0, WaterLevel=0.0,
+                        MaxDist=50, ShadowYMax=ymax, ShadowStepDistance=0.2,
+                        TotalBeachCells=0, TotalRockCells=0, counter=0,
+                        FlowZeroCount=0, Resuldata_freq=3650, autorestart=0,
+                        Restart_count=1, NextX=0, NextY=0, BehindX=0, BehindY=0,
+                        NextRockX=0, NextRockY=0, BehindRockX=0, BehindRockY=0,
+                        FellOffArray="\0", FellOffRockArray="\0",
+                        NumSources=0, ColumnSources=0, NumSinks=0,
+                        ColumnSinks=0, HaveSinks=0, Sinkiness=0.0,
+                        Depth=0.0, Distance=0.0, Yintercept=0.0, DepthEffective=0.0,
+                        TimeStepValue=1, WaveAngle=0.0, Period=8.0, OffShoreWvHt=1.7,
+                        WaveIn=3, coastrotation=0.0, Duration=1.0, Asym=0.0,
+                        Highness=0.0, waveperiodchange=1.0, waveheightchange=1.0,
+                        WaveAngleIn=0.0, WavePeriodIn=0.0, WaveHeightIn=0.0,
+                        Wavecount=0, realWave_Split=[], realWave_Content="",
+                        readwavename="", wave_filename="",
+                        manual_angle=0.0, manual_period=8.0, manual_height=1.7,
+                        DoTides=0, DoSLR=0, WLCount=-1, WLArray=[],
+                        SLRCount=-1, SLRArray=[], SLR=0.0, SLRrate=0,
+                        HighWaterHeight=0.0, FindStart=0, FindRockStart=0,
+                        FindCellError=5, StopAfter=0.0, seed=1,
+                        cycle=0.0, time_factor=1.0, save_time=0.0,
+                        saveinterval=1000.0, hit=0, TotalSediment=0.0,
+                        wavesavename="", StartFromFile="y")
+    groups = (
+        (0, "AllBeach AllRock AboveWater Age ShorelineCell Linear_Shoreline LowestX LowestY"),
+        (False, "AboveTideOLD"), ("\0", "TypeOfRock"),
+        (0.0, "PercentFullSand PercentFullRock CellDepth DepthEffectiveArray SedimentChange "
+              "VolumeChange Elevation WaterDepth0 DepthShelf DomainDepthCS DepthShelfMaterial "
+              "TElevationCS TElevationDomain Volume OriginalVol PreviousVolume InShadow_domain"),
+    )
+    for default, names in groups:
+        for name in names.split():
+            setattr(s, name, [[default for y in range(ymax)] for x in range(s.pbEnd)])
+    groups = (
+        (0, "direction numCells XSt YSt X Y initialX initialY XBehind YBehind XRock YRock "
+            "XRockBehind YRockBehind ClosestBeach"),
+        ("\0", "InShadow UpWind DirectionAcrossBorder FlowThroughCell"),
+        (0.0, "localSFS ShorelineAngle SurroundingAngle VolumeIn VolumeOut VolumeAcrossBorder "
+              "ActualVolumeAcross DistanceToBeach MinDistanceToBeach AmountWeathered Angle_1"),
+    )
+    for default, names in groups:
+        for name in names.split():
+            setattr(s, name, [default]*s.MaxBeachLength)
+    s.WaveProb, s.WaveMax = [0.0]*36, [0.0]*36
+    s.SourceX, s.SourceY, s.SinkX, s.SinkY = [], [], [], []
+    return s
+
+
+def configure_water_levels(s, low_tide=0.0, high_water_height=0.0,
+                           slr=0.0, slr_years=1, step_slr=False):
+    """Water-level arrays from initialise(), with the original 4380-step tide."""
+    if s.DoTides == 1:
+        s.WaterLevel, s.HighWaterHeight = low_tide, high_water_height
+        rate = 4380
+        inc = s.HighWaterHeight / rate
+        s.WLArray = [0.0]*(2*rate+1)
+        value = s.WaterLevel
+        for x in range(rate+1):
+            s.WLArray[x] = value
+            value += inc
+        value -= inc
+        for x in range(rate+1, len(s.WLArray)):
+            value -= inc
+            s.WLArray[x] = value
+            if x == len(s.WLArray)-1:
+                s.WLArray[x] = s.WaterLevel
+    if s.DoSLR == 1:
+        s.SLR, s.SLRrate = slr, slr_years*365
+        if s.SLRrate <= 0:
+            raise ValueError("SLR rate must be positive")
+        value = 0.0
+        if not step_slr:
+            increment = s.SLR / s.SLRrate
+            s.SLRArray = [0.0]*(s.SLRrate+1)
+            for x in range(s.SLRrate+1):
+                s.SLRArray[x] = value
+                value += increment
+        else:
+            s.SLRArray = [0.0]*(int(s.StopAfter)+1)
+            for x in range(len(s.SLRArray)):
+                if x % s.SLRrate == 0 and x > 0:
+                    value += s.SLR
+                s.SLRArray[x] = value
+
+
+def load_dem(s, dem):
+    """Numerical part of load_DEM(), original lines 3413–3641.
+
+    dem[x][y] contains the signed input elevations, without periodic padding.
+    The original fixed filename is replaced by an explicit input argument.
+    File writing and GUI updates are kept outside this calculation.
+    """
+    if len(dem) != s.xmax or any(len(col) != s.ymax for col in dem):
+        raise ValueError("DEM dimensions must match the model domain")
+    for y in range(s.ymax-1, -1, -1):
+        for x in range(s.xDisplayStart, s.xDisplayEnd):
+            s.Depth = s.InitialDepth + ((y-s.InitBeach)*s.CellWidth*s.ShelfSlope)
+            s.Distance = _divide(s.Depth, s.ShorefaceSlope-s.ShelfSlope)
+            s.Yintercept = y + s.Distance/s.CellWidth
+            s.DepthShelf[x][y] = max(s.Depth, s.DepthShoreface)
+    s.maxDomainDepth = s.DepthShelf[s.xDisplayEnd-1][s.ymax-1]
+    for y in range(s.ymax-1, -1, -1):
+        for x in range(s.xDisplayStart, s.xDisplayEnd):
+            elevation = dem[x-s.xDisplayStart][y]
+            if elevation > 0:
+                s.Elevation[x][y], s.WaterDepth0[x][y] = elevation, 0.0
+            else:
+                s.Elevation[x][y] = 0.0
+                s.WaterDepth0[x][y] = min(elevation*-1, s.DepthShelf[x][y])
+    for y in range(s.ymax-1, -1, -1):
+        for x in range(s.xDisplayStart, s.xDisplayEnd):
+            s.DomainDepthCS[x][y] = s.maxDomainDepth-s.DepthShelf[x][y]
+    s.wavesavename = (f"OUTPUT_FILES/Run_{s.Restart_count}/wavedata.out"
+                      if s.autorestart == 1 else "OUTPUT_FILES/wavedata.out")
+    for y in range(s.ymax-1, -1, -1):
+        for x in range(s.xDisplayStart, s.xDisplayEnd):
+            s.DepthShelfMaterial[x][y] = s.DepthShelf[x][y]-s.WaterDepth0[x][y]
+            s.TElevationCS[x][y] = s.DepthShelfMaterial[x][y]+s.Elevation[x][y]
+            s.TElevationDomain[x][y] = s.TElevationCS[x][y]+s.DomainDepthCS[x][y]
+            s.Volume[x][y] = s.TElevationCS[x][y]*s.CellWidth*s.CellWidth
+            s.AboveWater[x][y] = int(s.TElevationDomain[x][y] >=
+                                    s.WaterLevel+s.maxDomainDepth+s.WDThreshold)
+    periodic_boundary_copy(s)
+    for y in range(s.ymax-1, -1, -1):
+        for x in range(s.pbEnd):
+            s.TotalSediment += s.Volume[x][y]
+
+
+def rand_zero_to_one():
+    """Same discrete distribution as CEM2D; Python RNG sequence is different."""
+    import random
+    return random.randrange(1, 1001)/1000.0
+
+
+def real_wave_in(s):
+    """Read cyclic angle/period/height triples as in RealWaveIn()."""
+    from pathlib import Path
+    if s.autorestart == 1:
+        s.readwavename = f"INPUT_FILES/WaveClimate/WaveClimate_{s.Restart_count}.dat"
+    else:
+        s.readwavename = s.wave_filename
+    if s.counter == 0:
+        s.realWave_Content = " ".join(Path(s.readwavename).read_text().split())
+        s.realWave_Split = s.realWave_Content.split(" ")
+        s.Wavecount = 0
+    if s.Wavecount == len(s.realWave_Split):
+        s.Wavecount = 0
+    s.WaveAngleIn = float(s.realWave_Split[s.Wavecount])
+    s.Wavecount += 1
+    s.WavePeriodIn = float(s.realWave_Split[s.Wavecount])
+    s.Wavecount += 1
+    s.WaveHeightIn = float(s.realWave_Split[s.Wavecount])
+    s.Wavecount += 1
+
+
+def find_wave_angle(s, draw=rand_zero_to_one):
+    """Original FindWaveAngle(), lines 4891–5000."""
+    angle = 0.0
+    if s.WaveIn == 0:
+        angle = draw()*PI/4.0
+        if draw() >= s.Highness:
+            angle += PI/4.0
+        if draw() >= s.Asym:
+            angle = -1.0*angle
+    if s.WaveIn == 1:
+        rand_bin, rand_angle = draw(), draw()
+        i = 1
+        while not rand_bin < s.WaveProb[i]:
+            i += 1
+        angle = -(rand_angle*(s.WaveMax[i]-s.WaveMax[i-1])+s.WaveMax[i-1])*PI/180
+    if s.WaveIn == 2:
+        real_wave_in(s)
+        angle = s.WaveAngleIn+s.coastrotation
+        s.Period, s.OffShoreWvHt = s.WavePeriodIn, s.WaveHeightIn
+        angle /= 180/PI
+    if s.WaveIn == 3:
+        s.WaveAngleIn, s.WavePeriodIn, s.WaveHeightIn = (
+            s.manual_angle, s.manual_period, s.manual_height)
+        angle = s.WaveAngleIn+s.coastrotation
+        if angle >= 180.0:
+            angle -= 360.0
+        s.Period = s.WavePeriodIn*s.waveperiodchange
+        s.OffShoreWvHt = s.WaveHeightIn*s.waveheightchange
+        if angle > 90 or angle < -90:
+            angle, s.OffShoreWvHt = 0.0, 1e-10
+        angle /= 180/PI
+    return angle
+
+
+def do_sink(s, draw=rand_zero_to_one):
+    """Original DoSink(), optional and inactive in CEMmain()."""
+    if s.HaveSinks == 0 or draw() > s.Sinkiness:
+        return
+    for j in range(s.NumSinks):
+        for i in range(s.MaxBeachLength):
+            if s.X[i] == s.SinkX[j] and (s.ColumnSinks == 1 or s.Y[i] == s.SinkY[j]):
+                s.Volume[s.X[i]][s.Y[i]] = 0.0
+
+
+def transport_sediment_sweep(s, draw=rand_zero_to_one):
+    """Original TransportSedimentSweep(); ErodeTheBeach is an empty method."""
+    order = (range(s.TotalBeachCells) if draw()*2 > 1
+             else range(s.TotalBeachCells-1, -1, -1))
+    for i in order:
+        adjust_shore(s, i)
+
+
+def advance_wave_cycle(s, draw=rand_zero_to_one):
+    """Headless numerical portion of original CEMmain().
+
+    Return False on its shoreline-search early return or final step.
+    GUI events, result-file writes, application restart/exit are not reproduced.
+    """
+    from pathlib import Path
+    draw()  # Original CEMmain discards one random draw before wave selection.
+    if s.autorestart == 1 and s.counter == 0:
+        s.WaveIn = 0
+        values = Path(f"INPUT_FILES/UA_WaveClimate/UA_WC_Run_{s.Restart_count}.txt").read_text().replace(",", " ").split()
+        s.Asym, s.Highness = float(values[0]), 1-float(values[1])
+    s.WaveAngle = find_wave_angle(s, draw)
+    for _ in range(math.ceil(s.Duration)):
+        for y in range(s.ymax-1, -1, -1):
+            for x in range(s.pbEnd):
+                s.PreviousVolume[x][y] = s.Volume[x][y]
+                s.VolumeChange[x][y] = 0.0
+        if s.DoTides == 1:
+            s.WLCount += 1
+            if s.WLCount > len(s.WLArray)-1:
+                s.WLCount = 0
+            else:
+                s.WaterLevel = s.WLArray[s.WLCount]
+        else:
+            s.WaterLevel = 0.0
+        if s.DoSLR == 1:
+            s.SLRCount += 1
+            if s.SLRCount > len(s.SLRArray)-1:
+                s.WaterLevel += s.SLR
+            else:
+                s.WaterLevel += s.SLRArray[s.SLRCount]
+        periodic_boundary_copy(s)
+        zero_vars(s)
+        s.FellOffArray, s.FindStart = "y", 1
+        s.FellOffRockArray, s.FindRockStart = "y", 0
+        if s.DoTides == 1:
+            find_tide_beach(s)
+        while s.FellOffArray == "y":
+            if s.DoTides == 1:
+                find_tide_beach_cells(s, s.FindStart)
+            else:
+                find_beach_cells(s, s.FindStart)
+            s.FindStart += s.FindCellError
+            if s.FindStart > s.pbEnd//2:
+                return False
+        shadow_sweep(s)
+        determine_angles(s)
+        determine_sed_transport(s)
+        flow_in_cell(s)
+        fix_flow(s)
+        find_average_shoreface(s)
+        transport_sediment_sweep(s, draw)
+        volume_recal(s)
+        oops_im_landsliding(s)
+        s.counter += 1
+        s.cycle += s.time_factor/60
+        s.time_factor = 86400.0
+        if s.cycle >= s.save_time:
+            s.save_time += s.saveinterval
+        s.hit = 0
+        if s.counter == s.StopAfter+1:
+            return False
+    return True

@@ -25,3 +25,15 @@ All 11 tests passed in [Actions run 47065522582](https://github.com/Iqbal1210103
 Still pending: complete initialization and main loop, random-number and wave-input handling, sweep scheduling, optional coastal processes not yet converted, full input/output, desktop UI, full-run verification. No BaCEM-specific physics changes have been made.
 
 Run all tests: `python -m unittest discover -s tests -p 'test_cem2d*.py' -v`.
+
+## Stage 3 — headless initialization and numerical timestep (verification pending)
+
+The port now includes explicit state allocation, numerical DEM initialization, the original water-level array formulas, all four wave-selection modes, cyclic file-based wave input, sweep scheduling, the optional sink algorithm, and the numerical portion of the CEMmain timestep. The original C# program remains archived and unchanged.
+
+A minimal CLI accepts a prepared 100 m ESRI ASCII DEM and manual wave input. Run from repository root:
+```sh
+python -m src.cem2d_python path/to/dem.asc --steps 10 --height 0.6 --period 8 --angle 15 --output final.asc
+```
+The final grid is in CEM2D's internal model datum, not a geographic vertical datum. No Bangladesh dataset or parameters have been selected. This CLI is not a replica of the original Windows GUI.
+
+The differential simulation harness extracts original load_DEM, CEMmain, forcing and sweep routines. GUI/reporting methods are stubbed, original numerical methods are not changed, and random draws are injected identically. Python's default RNG has the same discrete distribution but does not reproduce the original .NET random sequence. The original hardcoded DEM filename is replaced by an explicit grid argument. Original runtime-specific diagnostic files, GUI events, restart/exit behaviour and inactive/legacy routines remain outside the verified numerical port.
