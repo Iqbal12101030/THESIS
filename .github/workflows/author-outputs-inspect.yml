@@ -1,0 +1,15 @@
+name: Inspect official CEM2D selected outputs
+on:
+  push:
+    branches: [author-benchmark-inspection]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and inventory the published archive
+        run: python tools/inspect_author_outputs.py "$RUNNER_TEMP/cem2d-author"
