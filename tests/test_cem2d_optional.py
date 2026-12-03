@@ -90,16 +90,6 @@ def run_python(state,ops):
     return vars(s)
 
 
-class MessageBox {
-        public static void Show(string message) { throw new Exception(message); }
-    }
-    double RandZeroToOne() { return draws[drawIndex++]; }
-'''+methods+"\n    static object ReadValue(JsonElement j, Type t) {")
-    code=code.replace('var args=op.EnumerateArray().Skip(1).Select(v=>(object)v.GetInt32()).ToArray();',
-        'var parameters=method.GetParameters(); var args=op.EnumerateArray().Skip(1).Select((v,i)=>ReadValue(v,parameters[i].ParameterType)).ToArray();')
-    return code
-
-
 class OptionalTests(unittest.TestCase):
     def test_python_cases(self):
         for i,(s,ops) in enumerate(cases()):
