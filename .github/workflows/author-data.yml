@@ -1,0 +1,16 @@
+name: Author dataset acquisition
+on:
+  push:
+    branches: [python-port-stage-5]
+    paths: ['tools/fetch_author_data.py', '.github/workflows/author-data.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify official Zenodo files
+        run: python tools/fetch_author_data.py "$RUNNER_TEMP/author-data"

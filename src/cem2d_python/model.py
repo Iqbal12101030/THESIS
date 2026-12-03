@@ -1690,6 +1690,11 @@ def create_state(xmax, ymax, cell_width=100, initial_depth=10, init_beach=25):
                         Vol_Wet=0.0, Cells_Wet=0.0, Vol_Dry=0.0, Cells_Dry=0.0,
                         Start_Vol_Wet=0.0, Start_Cells_Wet=0.0,
                         Start_Vol_Dry=0.0, Start_Cells_Dry=0.0,
+                        NoWeathering=0.0, CliffHeight=0.0, MaxFillCell=1,
+                        CurrentPercentFine=0.0, BigDistanceToBeach=1000.0*cell_width,
+                        TimeToSweepFullBeach=50, LookDist=10, OWType=0,
+                        CritBWidth=350.0, OWMinDepth=0.01, OWflag=0,
+                        MaxOver=0.01, OverwashLimit=60.0,
                         SlowWeatherCoeff=0.0, FastWeatherCoeff=0.0,
                         PercentFineFast=0.0, PercentFineSlow=0.0, ErosionRatePerYear=0.0)
     groups = (
