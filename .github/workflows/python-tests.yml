@@ -1,7 +1,7 @@
 name: CEM2D Python tests
 on:
   push:
-    branches: [main, python-only-cleanup, group-scientific-model]
+    branches: [main, python-only-cleanup, group-scientific-model, annotate-scientific-model]
   pull_request:
   workflow_dispatch:
 permissions:
