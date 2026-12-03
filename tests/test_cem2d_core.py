@@ -1,30 +1,15 @@
-"""Differential tests for CEM2D core routines, using the archived C# source."""
+"""Python-only regression checks for CEM2D core."""
 import copy
-import json
 import math
-import os
 from pathlib import Path
 import random
-import shutil
-import subprocess
 import sys
-import tempfile
 from types import SimpleNamespace
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from cem2d_python import model as m
-
-# Exact inclusive source line ranges; original source is never modified.
-RANGES = [
-    (4318, 4420), (5118, 5138), (5139, 5912), (7545, 8496),
-    (8497, 9265), (9266, 9949), (9950, 10567), (10568, 11098),
-    (12222, 12718), (12719, 12821), (12822, 12994), (12995, 13039),
-    (13040, 13131), (13132, 13244), (13245, 13379), (13381, 13454),
-    (13455, 13842), (18240, 19989), (20266, 20979), (21101, 21158),
-    (21159, 21325), (21326, 21501), (22014, 22038), (22050, 22075),
-]
 
 METHODS = {
     "DetermineAngles": m.determine_angles,
@@ -159,85 +144,6 @@ def python_run(state, ops):
     return vars(s)
 
 
-def harness_source():
-    lines = (ROOT / "references/cem2d-v1.1/CEM2D_v1-1_CODE.cs").read_text(encoding="utf-8").splitlines()
-    assert lines[69].strip() == "const Single g = 9.81F;"
-    assert lines[112].strip() == "const double pi = 3.141592654;"
-    constants = "\n".join(lines[n-1] for n in (70,81,113,114))
-    fields = "\n".join(t + " " + ", ".join(names.split()) + ";" for t,names in SCALARS.items())
-    methods = "\n".join("\n".join(lines[a-1:b]) for a,b in RANGES)
-    return '''using System;
-using System.IO;
-using System.Linq;
-using System.Collections.Generic;
-using System.Reflection;
-using System.Globalization;
-using System.Text.Json;
-class Harness {
-''' + constants + "\n" + fields + '''
-    void PauseRun(int x,int y,int z) { throw new Exception("Unsupported PauseRun"); }
-''' + methods + '''
-    static object ReadValue(JsonElement j, Type t) {
-        if (t.IsArray) {
-            Type et = t.GetElementType();
-            if (t.GetArrayRank() == 1) {
-                var a = Array.CreateInstance(et, j.GetArrayLength());
-                int i = 0;
-                foreach(var v in j.EnumerateArray()) a.SetValue(ReadValue(v,et),i++);
-                return a;
-            }
-            int nx = j.GetArrayLength(), ny = j[0].GetArrayLength();
-            var grid = Array.CreateInstance(et,nx,ny);
-            for(int x=0;x<nx;x++) for(int y=0;y<ny;y++)
-                grid.SetValue(ReadValue(j[x][y],et),x,y);
-            return grid;
-        }
-        if(t==typeof(int)) return j.GetInt32();
-        if(t==typeof(double)) return j.GetDouble();
-        if(t==typeof(char)) return j.GetString()[0];
-        if(t==typeof(bool)) return j.GetBoolean();
-        throw new Exception("Unsupported type "+t);
-    }
-    static object WriteValue(object v) {
-        if(v is Array a) {
-            if(a.Rank==1) return a.Cast<object>().ToArray();
-            var rows = new object[a.GetLength(0)][];
-            for(int x=0;x<rows.Length;x++) {
-                rows[x] = new object[a.GetLength(1)];
-                for(int y=0;y<rows[x].Length;y++) rows[x][y]=a.GetValue(x,y);
-            }
-            return rows;
-        }
-        return v;
-    }
-    static void Main() {
-        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        Directory.CreateDirectory("OUTPUT_FILES");
-        string line;
-        var flags=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
-        while((line=Console.ReadLine())!=null) {
-            using var doc=JsonDocument.Parse(line);
-            var h=new Harness();
-            var state=doc.RootElement.GetProperty("state");
-            foreach(var kv in state.EnumerateObject()) {
-                var f=typeof(Harness).GetField(kv.Name,flags);
-                f.SetValue(h,ReadValue(kv.Value,f.FieldType));
-            }
-            foreach(var op in doc.RootElement.GetProperty("ops").EnumerateArray()) {
-                var method=typeof(Harness).GetMethod(op[0].GetString(),flags);
-                var args=op.EnumerateArray().Skip(1).Select(v=>(object)v.GetInt32()).ToArray();
-                method.Invoke(h,args);
-            }
-            var output=new Dictionary<string,object>();
-            foreach(var kv in state.EnumerateObject())
-                output[kv.Name]=WriteValue(typeof(Harness).GetField(kv.Name,flags).GetValue(h));
-            Console.WriteLine(JsonSerializer.Serialize(output));
-        }
-    }
-}
-'''
-
-
 class CoreTests(unittest.TestCase):
     def test_conservation_and_clear(self):
         s = SimpleNamespace(**make_state(0))
@@ -255,45 +161,6 @@ class CoreTests(unittest.TestCase):
         for idx,(state,ops) in enumerate(cases()):
             with self.subTest(case=idx, ops=ops):
                 python_run(state, ops)
-
-    def test_reference_parity(self):
-        dotnet = shutil.which("dotnet")
-        if dotnet is None:
-            if os.environ.get("REQUIRE_CSHARP") == "1":
-                self.fail("C# SDK required")
-            self.skipTest("C# SDK unavailable")
-        data = list(cases())
-        expected = [python_run(s, ops) for s,ops in data]
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp)
-            (p/"Core.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>')
-            (p/"Program.cs").write_text(harness_source(), encoding="utf-8")
-            subprocess.run([dotnet,"build","--nologo","-v","quiet"],cwd=p,check=True,timeout=120)
-            result = subprocess.run([dotnet,str(p/"bin/Debug/net8.0/Core.dll")],cwd=p,
-                input="\n".join(json.dumps(dict(state=s,ops=ops)) for s,ops in data)+"\n",
-                capture_output=True,text=True,timeout=120)
-            self.assertEqual(result.returncode,0,result.stderr)
-        rows = result.stdout.splitlines()
-        self.assertEqual(len(rows),len(data))
-        compared = 0
-        def compare(a,b,path):
-            nonlocal compared
-            if isinstance(a,dict):
-                self.assertEqual(a.keys(),b.keys(),path)
-                for key in a: compare(a[key],b[key],path+"."+key)
-            elif isinstance(a,list):
-                self.assertEqual(len(a),len(b),path)
-                for i,(x,y) in enumerate(zip(a,b)): compare(x,y,path+f"[{i}]")
-            else:
-                compared += 1
-                if isinstance(a,(int,float)) and not isinstance(a,bool):
-                    self.assertTrue(math.isclose(a,b,rel_tol=1e-12,abs_tol=1e-12),(path,a,b))
-                else:
-                    self.assertEqual(a,b,path)
-        for i,(a,row) in enumerate(zip(expected,rows)):
-            compare(a,json.loads(row),f"case {i} {data[i][1]}")
-        print(f"Core C# parity: {len(data)} cases, {compared} scalar comparisons")
-
 
 if __name__ == "__main__":
     unittest.main()

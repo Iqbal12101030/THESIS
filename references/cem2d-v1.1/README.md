@@ -4,7 +4,7 @@
 
 - **Model:** Coastline Evolution Model 2D (CEM2D), version 1.1 (as named by the uploaded file).
 - **Supplied by:** thesis researcher, as `CEM2D_v1-1_CODE.txt`.
-- **Archived source:** [CEM2D_v1-1_CODE.cs](CEM2D_v1-1_CODE.cs).
+- **Archived source:** [CEM2D_v1-1_CODE.cs](https://github.com/Iqbal12101030/THESIS/blob/05fb63b831ec866c2a664b343f71daf99bc551b5/references/cem2d-v1.1/CEM2D_v1-1_CODE.cs) (historical commit; removed from main).
 - **Language / interface:** C#, `System.Windows.Forms` GUI, namespace `CEM1`, class `Form1`.
 - **Copyright notice in the source:** © 2019 Chloe Leach.
 - **License stated in the source:** GNU General Public License version 3; [license text](LICENSE-GPL-3.0.txt).
@@ -34,4 +34,4 @@ These application files were **not uploaded to this repository**. Their compatib
 
 ## Modification policy
 
-Keep this original source file unchanged. If BaCEM later uses modified CEM2D source, put changes in `src/`, identify modifications, and follow the source's GPL v3 license obligations. Independently implemented code must not be represented as CEM2D's original software.
+The original source remains unchanged in Git history, not the active tree. If BaCEM later uses modified CEM2D source, put changes in `src/`, identify modifications, and follow the source's GPL v3 license obligations. Independently implemented code must not be represented as CEM2D's original software.

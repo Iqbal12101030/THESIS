@@ -8,4 +8,4 @@ From the repository root, with Python and Tkinter installed:
 python -m src.cem2d_python.gui
 ```
 
-Load a complete 100 m ESRI ASCII DEM, specify manual wave height, period, angle and number of steps, run/pause, inspect the wet/dry map, and save the final model-datum DEM. No installer or executable has been built. Original C# GUI code and its licensing remain unchanged. See the [verification guide](../src/cem2d_python/README.md) for the test results and limits.
+Load a complete 100 m ESRI ASCII DEM, specify manual wave height, period, angle and number of steps, run/pause, inspect the wet/dry map, and save the final model-datum DEM. No installer or executable has been built. The previous Windows reference is retained in Git history; the Python GUI does not require it. See the [verification guide](../src/cem2d_python/README.md) for the test results and limits.

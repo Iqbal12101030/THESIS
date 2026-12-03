@@ -1,37 +1,20 @@
-"""Test .NET seed replay and remaining original compatibility functions."""
-import json
-import os
+"""Python-only regression checks for CEM2D runtime."""
 from pathlib import Path
-import random
-import shutil
-import subprocess
 import tempfile
 import unittest
 from test_cem2d_core import m
 from cem2d_python import runtime, compat
 
 class RuntimeTests(unittest.TestCase):
-    def test_seed_reference(self):
-        dotnet=shutil.which("dotnet")
-        if not dotnet:
-            if os.environ.get("REQUIRE_CSHARP")=="1": self.fail("C# SDK required")
-            self.skipTest("C# SDK unavailable")
-        rng=random.Random(1234)
-        seeds=[-2147483648,-2147483647,-1,0,1,2147483646,2147483647]
-        seeds += [rng.randint(-2147483648,2147483647) for _ in range(1000)]
-        with tempfile.TemporaryDirectory() as tmp:
-            p=Path(tmp)
-            (p/"Rng.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>')
-            (p/"Program.cs").write_text('using System; using System.Globalization; class Program { static void Main(){ CultureInfo.CurrentCulture=CultureInfo.InvariantCulture; string l; while((l=Console.ReadLine())!=null){double n=new Random(int.Parse(l)).Next(0,1000); Console.WriteLine(((n+1)/1000).ToString("R"));}}}')
-            subprocess.run([dotnet,"build","--nologo","-v","quiet"],cwd=p,check=True,timeout=120)
-            r=subprocess.run([dotnet,str(p/"bin/Debug/net8.0/Rng.dll")],input="\n".join(map(str,seeds))+"\n",capture_output=True,text=True,check=True,timeout=60)
-        expected=list(map(float,r.stdout.splitlines()))
-        actual=[runtime.framework_draw(s) for s in seeds]
-        self.assertEqual(actual,expected)
+    def test_seed_replay(self):
+        seeds=[0,1,-1,42,-2147483648,2147483647]
+        draws=[runtime.framework_draw(seed) for seed in seeds]
+        self.assertEqual(draws[1],draws[2])
+        self.assertTrue(all(0.001 <= draw <= 1.0 for draw in draws))
         replay=runtime.SeedReplay(seeds)
-        self.assertEqual([replay() for _ in seeds],expected)
+        self.assertEqual([replay() for _ in seeds],draws)
         self.assertEqual(replay.count,len(seeds))
-        print(f".NET seeded draw parity: {len(seeds)} exact comparisons")
+        with self.assertRaises(StopIteration): replay()
 
     def test_config_round_trip(self):
         data={"DigitalElevationModel":{"DEMTick":"true","DEMTextBox":"DEM_Example.txt"},

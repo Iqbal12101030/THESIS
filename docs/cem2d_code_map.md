@@ -1,6 +1,6 @@
 # CEM2D v1.1 — code navigation map
 
-**Reference:** [unaltered C# source](../references/cem2d-v1.1/CEM2D_v1-1_CODE.cs). Locations below are approximate starting lines in the supplied 24,560-line file. This is a **navigation guide**, not an independently verified derivation of model equations.
+**Reference:** [historical unaltered CEM2D source](https://github.com/Iqbal12101030/THESIS/blob/05fb63b831ec866c2a664b343f71daf99bc551b5/references/cem2d-v1.1/CEM2D_v1-1_CODE.cs); study the active [Python model](../src/cem2d_python/model.py). Locations below are approximate starting lines in the supplied 24,560-line file. This is a **navigation guide**, not an independently verified derivation of model equations.
 
 | Subject | Methods and initial source lines |
 | --- | --- |
@@ -18,11 +18,11 @@
 | Overwash | `CheckOverwashSweep` (~21502), `DoOverwash` (~21775) |
 | Output | `SaveLineToFile` (~22107), `WaveOutFile` (~22280), `MetaFile` (~22299), `ResultsData` (~22324) |
 
-## Existing program organization
+## Historical program organization
 
 The supplied source places GUI, control inputs, wave/tide forcing, coastline geometry, sediment-transport decisions, land/rock processes, overwash, and file-output routines in the same `Form1` class. Some code depends on Windows Forms or external controls, so the model engine cannot yet be assumed independent of the GUI.
 
-## Research checklist (no code changes yet)
+## Research checklist
 
 1. Trace initialization and each timestep in `CEMmain`.
 2. Identify the exact formulas and assumptions **used by the code**, rather than assuming textbook equations were implemented unchanged.

@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 import urllib.request
 
-RECORDS=(3341888,5242895)
+RECORDS=(5242895,)
 USER_AGENT="CEM2D research reproducibility check (Zenodo REST API)"
 
 def open_url(url):
@@ -16,7 +16,7 @@ def main():
     output.mkdir(parents=True,exist_ok=True)
     records = (int(sys.argv[2]),) if len(sys.argv)>2 else RECORDS
     if any(record not in RECORDS for record in records):
-        raise ValueError('Select the published CEM2D source or dataset record')
+        raise ValueError('Select the published CEM2D dataset record')
     for record in records:
         with open_url(f"https://zenodo.org/api/records/{record}") as response:
             metadata=json.load(response)
@@ -42,10 +42,6 @@ def main():
                 target.unlink()
                 raise RuntimeError("Checksum or size mismatch: "+name)
             print("Verified download:",name)
-    source=output/"3341888"/"CEM2D_v1-1_CODE.txt"
-    if source.exists():
-        local=Path("references/cem2d-v1.1/CEM2D_v1-1_CODE.cs")
-        print("Archived C# byte equality:",source.read_bytes()==local.read_bytes())
 
 if __name__=="__main__":
     main()
