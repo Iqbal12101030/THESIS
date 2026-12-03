@@ -182,7 +182,7 @@ def dem_snapshot(s,root="OUTPUT_FILES"):
             "cellsize 100\nNODATA_value -9999\n")
     names=[f"TElevationDomain_File_{prefix}{s.counter}.dat",
            f"TElevationCS_File_{prefix}{s.counter}.dat",
-           f"TElevationCS_Above_{s.counter}.dat",f"TElevationCS_Below_{s.counter}.dat"]
+           f"TElevationCS_Above_{prefix}{s.counter}.dat",f"TElevationCS_Below_{prefix}{s.counter}.dat"]
     from contextlib import ExitStack
     with ExitStack() as stack:
         files=[stack.enter_context((folder/name).open("w")) for name in names]
