@@ -2,7 +2,7 @@
 
 **Working project:** Bangladesh Coastal Evolution Model (BaCEM)  
 **Discipline:** Civil Engineering, Rajshahi University of Engineering & Technology (RUET), Bangladesh  
-**Status:** CEM2D source review and research planning. **No BaCEM equations or implementation have been finalized.**
+**Status:** Verified Python reference port of the active CEM2D numerical engine; supporting software under development. **No BaCEM-specific equations have been finalized.**
 
 ## Foundation
 
@@ -17,7 +17,7 @@ The reference source uses **C# / Windows Forms**, and combines model operations 
 
 ## Study the scientific model
 
-Start with [CEM2D.Model.cs](src/cem2d-working/CEM2D.Model.cs). The original C# methods have been separated into a scientific model file, shared state, interface, I/O and older algorithms using partial classes. See the [working-copy guide](src/cem2d-working/README.md). The archived source remains unchanged. This is a structural reorganization only; no BaCEM equations have been implemented or validated.
+Start with [Python model.py](src/cem2d_python/model.py) and its [verification guide](src/cem2d_python/README.md). For comparison, see [CEM2D.Model.cs](src/cem2d-working/CEM2D.Model.cs). The original C# methods have been separated into a scientific model file, shared state, interface, I/O and older algorithms using partial classes. See the [working-copy guide](src/cem2d-working/README.md). The archived source remains unchanged. The Python port is tested against isolated original C# routines, not yet the complete Windows application. No BaCEM-specific physics has been implemented or validated.
 
 ## Repository layout
 
@@ -44,4 +44,4 @@ THESIS/
 
 The original CEM2D source identifies **© 2019 Chloe Leach** and **GNU GPL version 3**. See the [upstream license text](references/cem2d-v1.1/LICENSE-GPL-3.0.txt). Modified/derived copies of that code must retain applicable GPL notices and obligations. The working thesis methods and any new code remain undecided.
 
-**No numerical simulation, model validation, or desktop application has been carried out in this repository.**
+Synthetic numerical comparison experiments have been carried out; Bangladesh field validation has not. The Python reference port is derivative GPL-covered code and is distinct from the independent BaCEM model proposed in the thesis.

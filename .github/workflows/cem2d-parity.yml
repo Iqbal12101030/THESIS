@@ -1,7 +1,7 @@
 name: CEM2D Python parity
 on:
   push:
-    branches: [main, python-port-stage-1, python-port-stage-2, python-port-stage-3]
+    branches: [main, python-port-stage-1, python-port-stage-2, python-port-stage-3, python-port-stage-4]
   pull_request:
     paths:
       - 'src/cem2d_python/**'

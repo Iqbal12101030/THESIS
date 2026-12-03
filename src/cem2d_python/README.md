@@ -37,3 +37,12 @@ python -m src.cem2d_python path/to/dem.asc --steps 10 --height 0.6 --period 8 --
 The final grid is in CEM2D's internal model datum, not a geographic vertical datum. No Bangladesh dataset or parameters have been selected. This CLI is not a replica of the original Windows GUI.
 
 Verification: [Actions run 47066665682](https://github.com/Iqbal12101030/THESIS/actions/runs/47066665682) at commit `98d5d38012f9afe907b041c46c21fb51b5e3a199` passed all 14 test groups, including 19 initialization/timestep cases and 183,955 scalar comparisons. All prior stage-1 and stage-2 parity checks also passed. The differential simulation harness extracts original load_DEM, CEMmain, forcing and sweep routines. GUI/reporting methods are stubbed, original numerical methods are not changed, and random draws are injected identically. Python's default RNG has the same discrete distribution but does not reproduce the original .NET random sequence. The original hardcoded DEM filename is replaced by an explicit grid argument. Original runtime-specific diagnostic files, GUI events, restart/exit behaviour and inactive/legacy routines remain outside the verified numerical port.
+
+## Stage 4 — supporting software (verification pending)
+
+- `reporting.py`: original report calculations and output files, with original hard-coded perturbation assumptions, wet/dry accumulation and mixed-angle units preserved. These known quirks are not suitable for a Bangladesh-specific evaluation without review.
+- `gui.py`: simple replacement Tkinter interface for loading an ASCII DEM, manual wave conditions, running/pausing the numerical engine, showing a wet/dry map and saving the final DEM. Run `python -m src.cem2d_python.gui` from the repository root. This is not a reproduction of the entire Windows Forms UI.
+- The optional `report` callback on `advance_wave_cycle` follows original report timing. Pass `reporting.original_reporter` for original numeric output files. The original image-rendering callback is not implemented by this reporter.
+- Full Windows Forms behaviour, inactive rock-weathering/overwash and legacy experimental algorithms, restart control and some diagnostic output remain unported. The original C# source and the organized C# copy remain available.
+
+Verification includes numerical report token comparison against the original methods, a command-line DEM smoke test and a GUI smoke test where Tkinter and a virtual display are available.

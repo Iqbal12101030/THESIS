@@ -1685,7 +1685,13 @@ def create_state(xmax, ymax, cell_width=100, initial_depth=10, init_beach=25):
                         FindCellError=5, StopAfter=0.0, seed=1,
                         cycle=0.0, time_factor=1.0, save_time=0.0,
                         saveinterval=1000.0, hit=0, TotalSediment=0.0,
-                        wavesavename="", StartFromFile="y")
+                        wavesavename="", StartFromFile="y", Wavedata="y", SaveDEM=1,
+                        SaveFrequency=3650, StartSavingAt=0, SaveImage=1,
+                        Vol_Wet=0.0, Cells_Wet=0.0, Vol_Dry=0.0, Cells_Dry=0.0,
+                        Start_Vol_Wet=0.0, Start_Cells_Wet=0.0,
+                        Start_Vol_Dry=0.0, Start_Cells_Dry=0.0,
+                        SlowWeatherCoeff=0.0, FastWeatherCoeff=0.0,
+                        PercentFineFast=0.0, PercentFineSlow=0.0, ErosionRatePerYear=0.0)
     groups = (
         (0, "AllBeach AllRock AboveWater Age ShorelineCell Linear_Shoreline LowestX LowestY"),
         (False, "AboveTideOLD"), ("\0", "TypeOfRock"),
@@ -1870,19 +1876,24 @@ def transport_sediment_sweep(s, draw=rand_zero_to_one):
         adjust_shore(s, i)
 
 
-def advance_wave_cycle(s, draw=rand_zero_to_one):
+def advance_wave_cycle(s, draw=rand_zero_to_one, report=None):
     """Headless numerical portion of original CEMmain().
 
     Return False on its shoreline-search early return or final step.
-    GUI events, result-file writes, application restart/exit are not reproduced.
+    GUI events and application restart/exit are not reproduced. An optional
+    report(event, state) callback preserves output scheduling.
     """
     from pathlib import Path
+    if report is not None and s.counter == 0:
+        report("results", s)
     draw()  # Original CEMmain discards one random draw before wave selection.
     if s.autorestart == 1 and s.counter == 0:
         s.WaveIn = 0
         values = Path(f"INPUT_FILES/UA_WaveClimate/UA_WC_Run_{s.Restart_count}.txt").read_text().replace(",", " ").split()
         s.Asym, s.Highness = float(values[0]), 1-float(values[1])
     s.WaveAngle = find_wave_angle(s, draw)
+    if report is not None and s.Wavedata == "y":
+        report("wave", s)
     for _ in range(math.ceil(s.Duration)):
         for y in range(s.ymax-1, -1, -1):
             for x in range(s.pbEnd):
@@ -1925,6 +1936,16 @@ def advance_wave_cycle(s, draw=rand_zero_to_one):
         transport_sediment_sweep(s, draw)
         volume_recal(s)
         oops_im_landsliding(s)
+        if report is not None:
+            if s.counter == 0:
+                report("image", s)
+            if s.counter % s.Resuldata_freq == 0:
+                report("results", s)
+            if ((s.counter % s.SaveFrequency == 0 and s.counter > s.StartSavingAt)
+                    or s.counter == s.StopAfter) and s.SaveImage == 1:
+                report("image", s)
+            if (s.counter == 0 or s.counter % s.SaveFrequency == 0) and s.SaveDEM == 1:
+                report("dem", s)
         s.counter += 1
         s.cycle += s.time_factor/60
         s.time_factor = 86400.0
