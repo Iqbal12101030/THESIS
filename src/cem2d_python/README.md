@@ -47,8 +47,14 @@ Verification: [Actions run 47066665682](https://github.com/Iqbal12101030/THESIS/
 
 Verification: [Actions run 47067824959](https://github.com/Iqbal12101030/THESIS/actions/runs/47067824959), commit `adf0aafe3ea1027957a87605d8ac7c5f23049b2e`: all 17 tests passed. Two original C# reporting runs matched 10,104 output tokens; CLI and actual Tkinter GUI smoke tests passed. The first run exposed a batch DEM snapshot filename mismatch, which was corrected without changing any physics. Combined numerical parity: 1,426 cases, 789,499 scalar comparisons, tolerance 1e-12 (relative and absolute). The original full Windows application was not compiled or executed. This is synthetic numerical verification, not field validation.
 
-## Stage 5 — optional and historical algorithms (verification pending)
+## Stage 5 — optional and historical algorithms (verified in tested domain)
 
-`optional.py` contains the archived rock-weathering and overwash algorithms, explicitly not enabled by the baseline timestep. `legacy.py` contains the two older tidal-neighbour searches and the older diffusion routine. Original numerical conventions are preserved; GUI error paths raise explicit exceptions. Three large historical AdjustShore variants remain archived in C# and have not been ported. The full original GUI and runtime-specific settings/restart behaviour also remain unported.
+`optional.py` contains the archived rock-weathering and overwash algorithms, explicitly not enabled by the baseline timestep. `legacy.py` contains the two older tidal-neighbour searches and the older diffusion routine. Original numerical conventions are preserved; GUI error paths raise explicit exceptions. Three large historical AdjustShore variants were pending at the end of stage 5; see stage 6. The full original GUI and runtime-specific settings/restart behaviour also remain unported.
 
 Author data: the official CEM2D paper identifies dataset DOI 10.5281/zenodo.5242895 and source DOI 10.5281/zenodo.3341888. Run `python tools/fetch_author_data.py /path/to/downloads` to retrieve the record metadata and checksum-verify files up to 25 MiB; larger files are listed for explicit selection. The public data download and published experiment reproduction are separate from synthetic C# parity tests. No train/test split is appropriate for deterministic code conversion; calibration and independent validation are separate scientific tasks.
+
+Stage 5 verification: [Actions run 47069230091](https://github.com/Iqbal12101030/THESIS/actions/runs/47069230091) passed all 19 tests, adding 86 optional/legacy cases and 257,914 scalar comparisons. The original data acquisition attempt [47069230405](https://github.com/Iqbal12101030/THESIS/actions/runs/47069230405) timed out; no author dataset results were obtained.
+
+## Stage 6 — remaining historical shoreline adjustment (verification pending)
+
+`legacy_adjustment.py` transcribes the three remaining historical variants. The oldest routine's forward goto labels are preserved with local exception-based jumps, and the loops and conditional order are unchanged. These routines are not invoked by the active model; tests are against their exact archived C# methods, with no change to the source. The historical diagnostics and runtime remain distinct from the primary model.
