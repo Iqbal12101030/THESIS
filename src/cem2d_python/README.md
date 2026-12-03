@@ -74,3 +74,17 @@ The author archive inspection was successful in [run 47070519769](https://github
 `runtime.py` reproduces the original .NET Framework first seeded random draw; `SeedReplay` accepts one recorded seed per original Random constructor invocation. The original constructor is parameterless, so the original sequence cannot be reconstructed from the seed field or metaFile.out. The default Python random distribution is unchanged.
 
 `compat.py` preserves empty/zero-return historical methods, the original HSV calculation, legacy DEM.out writer and XML configuration format. These are support functions rather than changes to scientific equations. The complete original Windows UI (menus/dialogs/graphics/restart), byte-exact diagnostics and original executable run remain outside the exact verified scope. The replacement Python GUI and original C# archive are retained.
+
+### Stage 7 verified results
+
+- [Regression run 47072955097](https://github.com/Iqbal12101030/THESIS/actions/runs/47072955097) at commit `5923cc8c0175cf80b7d0257c8f229df405cda604`: all 24 tests passed, including 1,007 exact seeded .NET random comparisons.
+- [Author DEM run 47072955117](https://github.com/Iqbal12101030/THESIS/actions/runs/47072955117) at the same commit: checksum-verified uploaded input; initialization and 1-, 10-, and 30-timestep checkpoints, totaling 2,757,276 matching scalar comparisons (relative and absolute tolerance 1e-12). Model datum 1,750 m. Shared deterministic random draws are generated for this test; they are not recovered from the original historical run.
+- A 3651-timestep differential test is configured on branch `author-dem-long-run`; its status must be checked separately. It cannot establish an exact replay of the uploaded binary's outputs without the original forcing and build.
+- Static inspection of uploaded CEM2D.exe revealed older DEM input and output names different from the archived source. The executable was not run locally. No full Windows-application parity or historical output reproduction is claimed.
+- The supplied `DEM_File_0.dat` differs from a separately calculated initialized grid at 63 cells (RMSE 0.001980326 m); the source writes the counter-zero DEM after the first numerical update, so the two states should not be treated as identical. No parameters were fitted to these outputs.
+
+Offline rerun with the repository's losslessly compressed original input (requires .NET 8 SDK):
+```sh
+python tools/run_author_benchmark.py data/cem2d-quickstart/DEM_Example.txt.gz --steps 30
+```
+Use `--steps 3651` for the longer comparison.
