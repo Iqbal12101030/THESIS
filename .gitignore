@@ -1,13 +1,26 @@
-# Local/private research materials
+# Data and local results
 data/raw/
 data/processed/
+outputs/
+results/
 .env
 .env.*
 !.env.example
 
-# Editor and operating-system artifacts
-.DS_Store
-Thumbs.db
+# Optional local copies of vendor QuickStart software and assets
+desktop/CEM2D_QuickStart/
+desktop/downloads/
+
+# Windows / Visual Studio build outputs
+.vs/
+**/bin/
+**/obj/
+*.user
+*.suo
+
+# IDE and operating-system files
 .vscode/
 .idea/
+.DS_Store
+Thumbs.db
 *.tmp
