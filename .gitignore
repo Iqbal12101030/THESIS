@@ -1,19 +1,13 @@
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.venv/
-venv/
-*.egg-info/
-build/
-dist/
-outputs/
+# Local/private research materials
 data/raw/
 data/processed/
-*.tmp
 .env
 .env.*
 !.env.example
+
+# Editor and operating-system artifacts
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/
+*.tmp
