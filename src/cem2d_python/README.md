@@ -16,11 +16,11 @@ For mandatory direct comparison, install .NET 8 SDK and set REQUIRE_CSHARP=1 in 
 
 No changes to physical equations for Bangladesh have been made.
 
-## Stage 2 — scientific core conversion (verification pending)
+## Stage 2 — scientific core conversion (verified in tested domain)
 
 The expanded model retains C# field names for a simple mutable state object; rectangular grids use `grid[x][y]`. New routines cover shoreline tracing (tidal and non-tidal, including optional rock boundary), orientation, shadowing, transport selection, flow limitation, adjustment, wet/dry classification, volume/elevation updates, slope redistribution, shoreface distance, periodic boundaries, optional sources and array reset. The repetitive neighbour-selection branches are transcribed directly from the original source. Original quirks are deliberately preserved, including the three-neighbour redistribution loops and sweep order.
 
-The stage-2 differential test builds the exact original routines in an isolated C# harness. It compares state arrays and scalars with the Python results using relative and absolute tolerances of 1e-12. The stage-1 tests remain mandatory. Numerical portions of AdjustShore and VolumeRecal are ported; diagnostic text output is not yet ported. The valid-domain comparison does not establish parity for out-of-range grid indices, invalid inputs, or every possible initial state.
+All 11 tests passed in [Actions run 47065522582](https://github.com/Iqbal12101030/THESIS/actions/runs/47065522582) at commit `144b0f4b20f08ac0adddc621153dda48db895f83`: 218 new cases and 598,410 scalar comparisons, plus the original 1,189 cases / 7,134 values. The isolated C# core build had zero errors and 111 warnings (unused/unassigned fields, unreachable or redundant code). The first run failed because the periodic-boundary test fixture had invalid padding dimensions; only the fixture was corrected. The stage-2 differential test builds the exact original routines in an isolated C# harness. It compares state arrays and scalars with the Python results using relative and absolute tolerances of 1e-12. The stage-1 tests remain mandatory. Numerical portions of AdjustShore and VolumeRecal are ported; diagnostic text output is not yet ported. The valid-domain comparison does not establish parity for out-of-range grid indices, invalid inputs, or every possible initial state.
 
 Still pending: complete initialization and main loop, random-number and wave-input handling, sweep scheduling, optional coastal processes not yet converted, full input/output, desktop UI, full-run verification. No BaCEM-specific physics changes have been made.
 
