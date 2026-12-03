@@ -5,6 +5,7 @@ Pass --steps 3651 for the uploaded day-3650 output horizon.
 """
 import argparse
 import hashlib
+import gzip
 import json
 import math
 import os
@@ -65,6 +66,8 @@ def main():
                     candidates=[n for n in z.namelist() if n.rsplit("/",1)[-1].lower()==name.lower()]
                     exact=[n for n in candidates if hashlib.md5(z.read(n)).hexdigest()==digest]
                     print(f"Uploaded {name}: {len(exact)} byte-identical archive entries",flush=True)
+        elif args.input.suffix=='.gz':
+            dem_bytes=gzip.decompress(args.input.read_bytes())
         else:
             dem_bytes=args.input.read_bytes()
         assert hashlib.md5(dem_bytes).hexdigest()==DEM_MD5,"Not the uploaded benchmark DEM"

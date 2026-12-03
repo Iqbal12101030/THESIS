@@ -1,0 +1,5 @@
+# Original CEM2D QuickStart benchmark input
+
+DEM_Example.txt.gz is a lossless gzip copy of the user-supplied DEM_Example.txt (36,837 uncompressed bytes, MD5 a40ff9bc80990109457dd23b89369409; SHA256 f1f0818aa987ca398fddb6e55eb6808735b7659f087bb07d15c230670b2e3c05). Source: CEM2D QuickStart package, Chloe Morris/Leach, v1.1. Original dataset DOI https://doi.org/10.5281/zenodo.5242895. Included solely for reproducible numerical verification. 53 columns by 200 rows, 100 m cells. No alteration of terrain values. The Python benchmark checks the uncompressed MD5 before use.
+
+User-provided output hashes: DEM_File_0.dat MD5 e164a7543038816ef5c172646a1cb3a1; DEM_File_3650.dat MD5 077eff76c6fb4205a4b80e4a98d09671. The executable MD5 is 90242c6869640d9ddf19efee1a2e2a6e. Static inspection of that executable revealed INPUT_FILES/DEM_Example.txt and OUTPUT_FILES/DEM_File_ strings; the archived source instead uses Paper_coast_4.txt and TElevationDomain_File_. Consequently the binary is not assumed to be the exact compiled form of the archived source.

@@ -22,9 +22,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Download official checksum-verified archive
-        run: python tools/inspect_author_outputs.py "$RUNNER_TEMP/cem2d-author"
       - name: Compare both numerical engines on author DEM
         env:
           STEPS: ${{ inputs.steps || '30' }}
-        run: python tools/run_author_benchmark.py "$RUNNER_TEMP/cem2d-author/MODEL_OUTPUTS-selected.zip" --steps "$STEPS"
+        run: python tools/run_author_benchmark.py data/cem2d-quickstart/DEM_Example.txt.gz --steps "$STEPS"
