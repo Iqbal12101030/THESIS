@@ -1,9 +1,11 @@
-# Future desktop software
+# Desktop reference interface
 
-This folder is reserved for the eventual **BaCEM desktop application**.
+The [Python Tkinter interface](../src/cem2d_python/gui.py) is a basic replacement for studying and running the active CEM2D numerical engine, not an exact reproduction of the Windows Forms UI or a final BaCEM application.
 
-**Nothing is built here yet.** No installer, executable, UI framework, or project template is assumed.
+From the repository root, with Python and Tkinter installed:
 
-The researcher currently has a separate Windows `CEM2D_QuickStart` folder containing the authors' CEM2D executable and dependencies. The binary application has **not** been copied to this GitHub repository. When desktop development begins, review the original QuickStart package, its dependencies, and applicable licenses before deciding whether to adapt the C# Windows Forms UI or create a new interface.
+```sh
+python -m src.cem2d_python.gui
+```
 
-For now the GitHub repository only stores research plans and the original source reference.
+Load a complete 100 m ESRI ASCII DEM, specify manual wave height, period, angle and number of steps, run/pause, inspect the wet/dry map, and save the final model-datum DEM. No installer or executable has been built. Original C# GUI code and its licensing remain unchanged. See the [verification guide](../src/cem2d_python/README.md) for the test results and limits.

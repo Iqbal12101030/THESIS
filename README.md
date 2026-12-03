@@ -2,7 +2,7 @@
 
 **Working project:** Bangladesh Coastal Evolution Model (BaCEM)  
 **Discipline:** Civil Engineering, Rajshahi University of Engineering & Technology (RUET), Bangladesh  
-**Status:** Verified Python reference port of the active CEM2D numerical engine; supporting software under development. **No BaCEM-specific equations have been finalized.**
+**Status:** Verified Python reference port of the active CEM2D numerical engine; numerical reporting, CLI and a basic replacement GUI verified on synthetic cases. **No BaCEM-specific equations have been finalized.**
 
 ## Foundation
 
@@ -25,8 +25,10 @@ Start with [Python model.py](src/cem2d_python/model.py) and its [verification gu
 THESIS/
 ├── references/cem2d-v1.1/  original source and its GPL v3 license
 ├── docs/                   thesis planning, source code map, decisions
-├── src/                    CEM2D working copy; future BaCEM implementation
-├── desktop/                reserved for future Windows application
+├── src/cem2d_python/       verified Python reference port (model.py, io.py, reporting.py, gui.py)
+├── src/cem2d-working/      preserved reorganized C# working copy
+├── tests/                  C#–Python differential tests
+├── desktop/                Python GUI instructions; future BaCEM application
 ├── data/                   dataset source and provenance notes
 ├── literature/             research paper notes
 └── writing/                thesis draft materials
@@ -37,7 +39,7 @@ THESIS/
 1. **Study first:** document CEM2D's equations, physical assumptions, numerical routines, inputs, outputs, and limitations.
 2. **Decide later:** finalize BaCEM's governing equations, algorithm, programming language, and evaluation strategy before editing or writing any model code.
 3. **Preserve upstream:** do not modify `references/cem2d-v1.1/CEM2D_v1-1_CODE.cs`; use the separated CEM2D working copy under `src/cem2d-working/` for study; change scientific methods only after explicit approval.
-4. **Desktop later:** no installer, executable, or new user interface will be built until requested.
+4. **Keep software separate:** use the reference Python GUI only for study; the final BaCEM application and installer are not yet designed.
 5. **Reproducible research:** cite sources, document datasets, and never commit restricted data or secrets.
 
 ### Attribution and licensing
