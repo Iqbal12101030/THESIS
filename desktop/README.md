@@ -16,12 +16,13 @@ a 100-day run performs 100 steps, and running another 20 days continues to day 1
 Loading a new DEM resets the day count.
 
 **Map update interval (days)** controls which completed simulation days
-are displayed (default 5 days). The worker waits for the interface to draw
-each requested snapshot; even a very fast run visibly animates the changing
-terrain. The display runs at approximately eight frames per second.
-This deliberately limits maximum throughput when the interval is short,
-but avoids a jump from Day 0 to the final result.
-The final model day is always displayed. This setting does
+are displayed (default 5 days). The calculation runs independently of
+the interface. Completed-day terrain snapshots are buffered and presented in
+order at up to eight frames per second; a short fast run therefore animates
+through its intermediate results instead of immediately jumping to the end.
+The preview queue has a memory cap, so exceptionally long runs or very large
+rasters may skip older preview frames rather than exhaust RAM. Final output
+is always displayed, and the numerical worker is not paced by the interface. This setting does
 **not** change numerical time stepping, wave forcing, physical model parameters,
 or save physical DEM checkpoints. **Save DEM** exports the current final or
 paused model-datum state manually.
