@@ -87,9 +87,19 @@ class CEM2DApp(ttk.Frame):
 
     def browse(self):
         path = filedialog.askopenfilename(filetypes=[
-            ("ASCII DEM", "*.asc *.txt *.dat"), ("All files", "*")])
+            ("ASCII DEM", "*.asc *.txt *.dat *.gz"), ("All files", "*")])
         if path:
             self.dem_path.set(path)
+
+    def load_example(self):
+        """Load the reference DEM bundled with this repository."""
+        source = (Path(__file__).resolve().parents[2] / "data" /
+                  "cem2d-quickstart" / "DEM_Example.txt.gz")
+        if not source.is_file():
+            messagebox.showerror("Example unavailable", "Bundled example DEM was not found.")
+            return
+        self.dem_path.set(str(source))
+        self.load()
 
     def browse_wave(self):
         path = filedialog.askopenfilename(filetypes=[
