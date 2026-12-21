@@ -1,5 +1,7 @@
 """Regression tests for C#-checkpoint alignment and padded-domain comparison."""
+import gzip
 import io
+import json
 import math
 import tempfile
 import unittest
@@ -7,7 +9,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 from tools.compare_dem import compare, crop_reference_center, main, read_grid
-from tools.run_reference_checkpoints import parse_counters
+from tools.run_reference_checkpoints import main as run_checkpoints, parse_counters
 
 
 class VerificationToolsTests(unittest.TestCase):
@@ -49,6 +51,25 @@ class VerificationToolsTests(unittest.TestCase):
         for text in ("-1", "", "hello", "1.5"):
             with self.assertRaises(Exception):
                 parse_counters(text)
+
+    def test_real_benchmark_exports_post_update_checkpoints(self):
+        source = Path(__file__).resolve().parents[1] / "data/cem2d-quickstart/DEM_Example.txt.gz"
+        with tempfile.TemporaryDirectory() as temp:
+            input_path = Path(temp) / "DEM_Example.txt"
+            with gzip.open(source, "rb") as compressed:
+                input_path.write_bytes(compressed.read())
+            out = Path(temp) / "snapshots"
+            with redirect_stdout(io.StringIO()):
+                result = run_checkpoints([str(input_path), "--height", "0.6",
+                                          "--period", "8", "--angle", "15",
+                                          "--counters", "0,1", "--seed", "42",
+                                          "--output-dir", str(out)])
+            self.assertEqual(result, 0)
+            self.assertTrue((out / "Python_CSharp_0.asc").exists())
+            self.assertTrue((out / "Python_CSharp_1.asc").exists())
+            manifest = json.loads((out / "checkpoint_manifest.json").read_text())
+            self.assertEqual([s["completed_python_updates"] for s in manifest["snapshots"]],
+                             [1, 2])
 
 
 if __name__ == "__main__":
