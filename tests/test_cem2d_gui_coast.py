@@ -80,6 +80,13 @@ app.draw()
 app.save()
 z, head = io.read_dem(sys.argv[2])
 assert len(z) == 12 and len(z[0]) == 12
+# Verify the repository's actual compressed example opens from the GUI.
+app.load_example()
+root.update()
+app.draw()
+assert app.state is not None and len(app.dem) > 12
+assert app.dem_path.get().endswith(".txt.gz")
+assert app.plot is not None
 root.destroy()
 '''
             process = subprocess.run(
