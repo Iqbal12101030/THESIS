@@ -25,6 +25,16 @@ The active thesis stack is deliberately **three separate tools**:
 
 The inventory does **not demonstrate a complete dated wave time series, independent observed coastline series, nearshore bathymetry dataset, tide gauge series or validated vertical-datum transformation**. Those must be verified or acquired before observational calibration and field validation are claimed.
 
+## Run the inventory QA helper in ArcGIS Pro
+
+A **read-only** ArcPy metadata inspector is included in tools/arcgis_inventory_qa.py. Open **ArcGIS Pro Python Command Prompt**, change to the THESIS repository root, and execute:
+
+~~~bat
+python tools\arcgis_inventory_qa.py "E:\THESIS\ArcGIS_File_List.csv" --output "E:\THESIS\ArcGIS_QA.csv"
+~~~
+
+Use the actual path where you saved ArcGIS_File_List.csv; the example folder above is not verified on your computer. The script checks listed GeoTIFF existence and collects recorded raster pixel size, CRS, bounding box, dimensions and vertical-reference field. Missing data are recorded as missing; it does **not** fill any DEM voids, reproject data, or claim a missing datum. Include the 23 listed shapefiles by appending --include-shapefiles.
+
 ## First: ArcGIS Pro data audit (do not resample blindly)
 
 1. Open the actual candidate GeoTIFF and compare with the raw raster catalog. Inspect **Source** properties: spatial reference, linear units, extent, actual cell size, min/max, NoData and raster statistics. Check the vertical datum with the data provider; horizontal CRS alone cannot establish elevation reference.
