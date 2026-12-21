@@ -5,13 +5,10 @@ from tkinter import ttk
 
 def build(app):
     """Keep the elevation map visible beside scrollable model controls."""
-    heading = ttk.Frame(app, padding=(8, 1, 8, 8))
-    heading.pack(fill="x")
-    ttk.Label(heading, text="Iqbal Coastal Evolution Model", font=("Segoe UI", 16, "bold"),
-              foreground="#183b55").pack(side="left")
-    ttk.Label(heading, text="ICEM · CEM2D reference",
-              foreground="#64758a", font=("Segoe UI", 9)).pack(
-                  side="right", pady=(6, 0))
+    heading = tk.Frame(app, bg="#132c42", padx=17, pady=9)
+    heading.pack(fill="x", pady=(0, 11))
+    tk.Label(heading, text="BCEM", bg="#132c42", fg="#ffffff",
+             font=("Segoe UI", 19, "bold")).pack(side="left")
 
     workspace = ttk.Frame(app)
     workspace.pack(fill="both", expand=True)
@@ -20,11 +17,23 @@ def build(app):
     sidebar.pack_propagate(False)
     map_panel = ttk.Frame(workspace)
     map_panel.pack(side="left", fill="both", expand=True)
-    ttk.Label(map_panel, text="Elevation map",
-              font=("Segoe UI", 11, "bold"),
-              foreground="#24445d").pack(anchor="w", pady=(1, 7))
-    app.canvas = tk.Canvas(map_panel, bg="#ffffff", height=450,
-                           highlightthickness=1, highlightbackground="#cbd8e3")
+
+    # Framed simulation viewport: a thin outer stroke, dark header and
+    # uninterrupted white map canvas. The frame resizes with the window.
+    viewport = tk.Frame(map_panel, bg="#bccfdd", padx=2, pady=2)
+    viewport.pack(fill="both", expand=True)
+    viewport_inner = tk.Frame(viewport, bg="#ffffff")
+    viewport_inner.pack(fill="both", expand=True)
+    viewport_header = tk.Frame(viewport_inner, bg="#1d415b", padx=14, pady=10)
+    viewport_header.pack(fill="x")
+    tk.Label(viewport_header, text="SIMULATION", bg="#1d415b",
+             fg="#f5f9fc", font=("Segoe UI", 11, "bold")).pack(side="left")
+    app.view_state = tk.StringVar(value="READY")
+    tk.Label(viewport_header, textvariable=app.view_state,
+             bg="#1d415b", fg="#b8dced",
+             font=("Segoe UI", 10, "bold")).pack(side="right")
+    app.canvas = tk.Canvas(viewport_inner, bg="#ffffff", height=450,
+                           borderwidth=0, highlightthickness=0)
     app.canvas.pack(fill="both", expand=True)
 
     actions = ttk.Frame(sidebar)
@@ -130,10 +139,7 @@ def build(app):
         row=4, column=0, columnspan=2, sticky="ew", pady=(3, 6))
     field(terrain, 5, "Simulate for (days)", app.steps)
     field(terrain, 6, "Map update interval (days)", app.map_interval)
-    ttk.Label(terrain, text="One model step represents one simulated day. "
-              "Map frames may be combined for smooth performance.",
-              style="Hint.TLabel", wraplength=275).grid(
-                  row=7, column=0, columnspan=2, sticky="w", pady=(2, 2))
+
 
     waves = group("Wave conditions")
     ttk.Label(waves, text="Forcing mode", style="Field.TLabel").grid(
@@ -166,7 +172,7 @@ def build(app):
     display = group("Map layers")
     for row, (label, variable) in enumerate((
         ("Initial coastline", app.show_initial),
-        ("Sea-connected waterline", app.show_current),
+        ("Current shoreline", app.show_current),
         ("Focus on coast", app.focus),
         ("Elevation color scales", app.show_colorbar))):
         option(display, row, label, variable, app.draw)

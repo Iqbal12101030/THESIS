@@ -216,5 +216,64 @@ root.destroy()
             self.assertEqual(process.returncode, 0, process.stderr)
 
 
+    def test_fast_run_animates_every_requested_map_day(self):
+        """A fast calculation must not jump from the first to the final map."""
+        display = shutil.which("xvfb-run")
+        if display is None or importlib.util.find_spec("tkinter") is None:
+            self.skipTest("Tk or Xvfb unavailable")
+        with tempfile.TemporaryDirectory() as td:
+            sample = Path(td) / "coast.asc"
+            sample_dem(sample)
+            script = r'''
+import sys, time, tkinter as tk
+from src.cem2d_python import gui
+gui.messagebox.showerror = lambda title, msg: (_ for _ in ()).throw(
+    AssertionError(title + ": " + str(msg)))
+root = tk.Tk()
+root.geometry("1200x760")
+app = gui.CEM2DApp(root)
+root.update()
+assert app.view_state.get() == "READY"
+def all_children(widget):
+    for item in widget.winfo_children():
+        yield item
+        yield from all_children(item)
+labels = [w.cget("text") for w in all_children(app)
+          if isinstance(w, (tk.Label,))]
+assert "BCEM" in labels, labels
+assert all("CEM2D" not in text for text in labels), labels
+assert "SIMULATION" in labels
+app.dem_path.set(sys.argv[1])
+app.load()
+root.update()
+app.steps.set("12")
+app.map_interval.set("3")
+shown = []
+started = time.monotonic()
+app.run()
+limit = started + 9.0
+while app.running and time.monotonic() < limit:
+    root.update()
+    day = app._frame["counter"]
+    if not shown or shown[-1] != day:
+        shown.append(day)
+    time.sleep(0.005)
+root.update()
+assert not app.running, "Live animation stalled"
+for day in (3, 6, 9, 12):
+    assert day in shown, ("A requested intermediate map was skipped", shown)
+assert shown.index(3) < shown.index(6) < shown.index(9) < shown.index(12), shown
+assert time.monotonic() - started >= 0.35, "Animation still skips intermediate frames"
+assert app._frame["counter"] == app.state.counter == 12
+assert app.view_state.get().startswith("COMPLETE"), app.view_state.get()
+assert app.plot[6] is app._frame["elevation"]
+root.destroy()
+'''
+            process = subprocess.run(
+                [display, "-a", sys.executable, "-c", script, str(sample)],
+                cwd=ROOT, text=True, capture_output=True, timeout=30)
+            self.assertEqual(process.returncode, 0, process.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
