@@ -28,10 +28,15 @@ The C# startup `metaFile.out` is not proof of manual waves actually used during 
 
 ### Reproducibility and parity
 
-- Controlled numerical tests on the original C# source were performed earlier (see historical workflow links in `src/cem2d_python/README.md`). A real Windows executable with independent clock-seeded `.NET Random` calls cannot be expected to be bitwise identical to Python's RNG.
-- The Python CLI supports deterministic `--seed`; this controls **only Python**. The matching B_01 C# random stream has **not** been captured.
+- Original C# `RandZeroToOne()` creates a new `System.Random()` for **every** random draw and returns `(Next(0,1000)+1)/1000`. The Python reference now uses the existing tested **legacy .NET Framework** random algorithm (`runtime.framework_draw`) and each call's signed `Environment.TickCount` seed on Windows (`GetTickCount`). On non-Windows hosts the tick source is an approximate monotonic-millisecond counter.
+- Clock-seeded `Random()` is inherently stochastic; eliminating randomness altogether would **not** reproduce CEM2D. Recorded signed tick seeds can be replayed with `--csharp-ticks`; the historical B_01 run's seeds were not captured. The opt-in `--seed` option remains a **Python-only test mode**, not the normal source-faithful model.
+- Controlled numerical tests on the archived C# source were performed earlier (see historical workflow links in `src/cem2d_python/README.md`). Source-equivalent random *algorithms* do not reconstruct unknown historical seed values, nor prove the 2018 executable is identical to the source snapshot.
 - Exact executable-to-port equivalence remains **unverified**. Do not alter transport coefficients to force one empirical output match.
 - BaCEM/Ding cross-shore physics are separate thesis development tasks, not automatically completed by the CEM2D reference port.
+
+## Binary/source provenance limitation
+
+The user's 2018 QuickStart Windows executable has SHA-256 `572c8c3257d3d6058bdc43bd81c092b014f51eb9f02a9f6be9c6ff3468c6d52e` and its ClickOnce manifest requests CLR `4.0.30319.0`. The archived C# source in Git history is a separate provenance item and has not been demonstrated to be the **exact** source snapshot used to compile that binary. Executable strings include both `DEM_File_` and `TElevationDomain_File_` path prefixes, whereas the archived source's visible saving routine uses `TElevationDomain_File_`. These facts **do not establish** equality of the two revisions. Numeric-output parity with the executable remains a separate empirical requirement.
 
 ## Source-audit tests
 
