@@ -143,6 +143,11 @@ app.dem_path.set(sys.argv[1])
 app.load()
 root.update()
 assert app._frame["counter"] == 0
+from unittest.mock import patch
+with patch.dict(sys.modules, {"PIL": None}):
+    app.draw()
+    assert isinstance(app.image, tk.PhotoImage), type(app.image)
+assert app.plot is not None
 original_step = gui.model.advance_wave_cycle
 def simulated_heavy_step(*args, **kwargs):
     time.sleep(0.12)
