@@ -12,6 +12,7 @@ class CEM2DApp(ttk.Frame):
         self.header=None
         self.running=False
         self.target_iteration=None
+        self._tick_after_id=None
         self.dem_path=tk.StringVar()
         self.height=tk.StringVar(value="1.7")
         self.period=tk.StringVar(value="8")
@@ -77,11 +78,12 @@ class CEM2DApp(ttk.Frame):
             self.target_iteration=s.counter+steps
             self.running=True
             self.status.set(f"Running | update {s.counter}/{self.target_iteration} completed")
-            self.after(1,self.tick)
+            self._tick_after_id=self.after(1,self.tick)
         except ValueError as e:
             messagebox.showerror("Invalid settings",str(e))
 
     def tick(self):
+        self._tick_after_id=None
         if not self.running or self.state is None:
             return
         s=self.state
@@ -100,13 +102,16 @@ class CEM2DApp(ttk.Frame):
                 self.status.set(f"Stopped early | iteration {s.counter} of {self.target_iteration}")
             else:
                 self.status.set(f"Running | update {s.counter}/{self.target_iteration} completed")
-                self.after(1,self.tick)
+                self._tick_after_id=self.after(1,self.tick)
         except (ValueError,IndexError,OverflowError) as e:
             self.running=False
             self.status.set(f"Error | iteration {s.counter}: {e}")
             messagebox.showerror("Simulation stopped",str(e))
 
     def pause(self):
+        if self._tick_after_id is not None:
+            self.after_cancel(self._tick_after_id)
+            self._tick_after_id=None
         if self.running and self.state is not None:
             self.status.set(f"Paused | iteration {self.state.counter} | Run starts a new batch")
         self.running=False
@@ -134,7 +139,10 @@ class CEM2DApp(ttk.Frame):
         if path:
             try:
                 io.write_dem(path,self.state,self.header)
-                self.status.set(f"Saved | iteration {self.state.counter} | {path}")
+                phase=("Running" if self.running else "Completed" if
+                       self.target_iteration is not None and
+                       self.state.counter>=self.target_iteration else "Ready")
+                self.status.set(f"{phase} | saved after {self.state.counter} updates | {path}")
             except OSError as e:
                 messagebox.showerror("Save failed",str(e))
 
