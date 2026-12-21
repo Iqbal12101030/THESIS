@@ -70,8 +70,12 @@ def main(argv=None):
             raise ValueError("CEM2D reference requires 100 m grid cells")
         out_dir = Path(args.output_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
-        state = model.create_state(len(dem), len(dem[0]))
-        state.reference_version = "executable" if args.executable_reference else "archive"
+        state = model.create_state(
+            len(dem), len(dem[0]),
+            reference_version="executable" if args.executable_reference else "archive")
+        if args.wave_log:
+            state.Wavedata = "y"
+        state.WaveIn = 3
         state.manual_height = args.height
         state.manual_period = args.period
         state.manual_angle = args.angle
