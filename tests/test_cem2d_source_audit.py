@@ -110,14 +110,14 @@ class SourceAuditTests(unittest.TestCase):
     def test_original_csharp_wave_log_is_normalized(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "wavedata.out"
-            path.write_text(f"{15 * 3.141592654 / 180} 8 0.6\\n"
-                            "-15 8 0.6\\n-10 9 0.7\\n")
+            path.write_text(f"{15 * 3.141592654 / 180} 8 0.6\n"
+                            "-15 8 0.6\n-10 9 0.7\n")
             records = read_executed_csharp_waves(path)
             self.assertAlmostEqual(records[0][0], 15.0)
             self.assertEqual(records[1], (15.0, 8.0, 0.6))
             self.assertEqual(check_forcing(records, 15, 8, 0.6)[0], 3)
             self.assertEqual(len(check_forcing(records, 15, 8, 0.6)[1]), 1)
-            path.write_text("0.261799387833333 8 0.6\\n-15 8 0.6\\n")
+            path.write_text("0.261799387833333 8 0.6\n-15 8 0.6\n")
             self.assertFalse(check_forcing(read_executed_csharp_waves(path), 15, 8, 0.6)[1])
 
 
