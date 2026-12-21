@@ -1,5 +1,8 @@
 """Coastline-first interface for already implemented CEM2D Python features."""
 import math
+import queue
+import threading
+import time
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -16,6 +19,11 @@ class CEM2DApp(ttk.Frame):
         self.image = self.plot = None
         self.running = False
         self.target_iteration = None
+        self._frame = None
+        self._worker = None
+        self._events = queue.Queue(maxsize=3)
+        self._stop_requested = threading.Event()
+        self._poll_id = None
         self._tick_after_id = None
         self.water_config = self.last_mode = None
         self.palette = (-1.0, 1.0)
@@ -88,7 +96,7 @@ class CEM2DApp(ttk.Frame):
             self.progress["value"] = 0
             self.progress_label.set("Not started")
             return
-        n = self.state.counter
+        n = self._frame["counter"] if self._frame else 0
         total = max(1, self.target_iteration)
         self.progress["value"] = min(100, 100.0 * n / total)
         self.progress_label.set(f"{n:,} / {total:,} steps")
@@ -183,11 +191,34 @@ class CEM2DApp(ttk.Frame):
         self.state = s
         self.water_config = settings
         self.last_mode = self.wave_mode.get() if steps is not None else None
-        self.initial = viz.elevation_matrix(s)
-        self.initial_coast = viz.contour_segments(self.initial)
+        self._frame = self._capture_frame(s)
+        self.initial = self._frame["elevation"]
+        self.initial_coast = viz.sea_connected_waterline(self.initial, 0.0)
         self.palette = viz.range_for_elevations(self.initial)
 
+    @staticmethod
+    def _capture_frame(state):
+        """Copy completed model data; the UI never draws mutable worker arrays."""
+        elevation = viz.elevation_matrix(state)
+        level = float(state.WaterLevel)
+        return {
+            "elevation": elevation,
+            "counter": state.counter,
+            "water_level": level,
+            "waterline": viz.sea_connected_waterline(elevation, level),
+        }
+
+    def _busy(self, busy):
+        for name in ("run_button", "load_button", "save_button",
+                     "browse_button", "example_button"):
+            control = getattr(self, name, None)
+            if control is not None:
+                control.state(["disabled"] if busy else ["!disabled"])
+
     def load(self):
+        if self.running or (self._worker is not None and self._worker.is_alive()):
+            self.status.set("Pause the simulation before loading another DEM")
+            return
         self.pause()
         try:
             if not self.dem_path.get().strip():
@@ -198,13 +229,15 @@ class CEM2DApp(ttk.Frame):
             self.dem, self.header = dem, head
             self._initialize()
             self.target_iteration = None
-            self.status.set(f"Loaded | {len(dem)} × {len(dem[0])} cells | iteration 0")
+            self._update_progress()
+            self.status.set(f"Loaded | {len(dem)} × {len(dem[0])} cells | step 0")
             self.draw()
         except (ValueError, OSError, KeyError, IndexError) as exc:
             messagebox.showerror("DEM load failed", str(exc))
 
     def run(self):
-        if self.running:
+        """Start model calculations in a worker, keeping Tk on the UI thread."""
+        if self.running or (self._worker is not None and self._worker.is_alive()):
             return
         if self.state is None:
             self.load()
@@ -216,6 +249,7 @@ class CEM2DApp(ttk.Frame):
             if s.reference_version != self._version():
                 raise ValueError("Reload DEM after changing the reference version")
             if s.counter == 0:
+                # Retain the original initialization order and model defaults.
                 self._initialize(count)
                 s = self.state
             else:
@@ -231,47 +265,128 @@ class CEM2DApp(ttk.Frame):
                     s.manual_angle = self._number("Angle", self.angle.get())
                 s.StopAfter = s.counter + count - 1
             self.target_iteration = s.counter + count
+            self._events = queue.Queue(maxsize=3)
+            self._stop_requested = threading.Event()
             self.running = True
-            self.status.set(f"Running | {s.counter}/{self.target_iteration} steps")
-            self._tick_after_id = self.after(1, self.tick)
+            self._busy(True)
+            self.status.set(
+                f"Running | {s.counter}/{self.target_iteration} steps | live map")
+            self._update_progress()
+            self._worker = threading.Thread(
+                target=self._simulate, args=(s, self.target_iteration),
+                name="CEM2D-model", daemon=True)
+            self._worker.start()
+            self._poll_id = self.after(60, self._poll_simulation)
         except (ValueError, OSError, IndexError) as exc:
+            self.running = False
+            self._busy(False)
             messagebox.showerror("Invalid settings", str(exc))
 
-    def tick(self):
-        self._tick_after_id = None
-        if not self.running or self.state is None:
-            return
-        s = self.state
-        old = s.counter
+    def _publish(self, event):
+        """Nonblocking latest-frame queue; intermediate frames may be dropped."""
+        while True:
+            try:
+                self._events.put_nowait(event)
+                return
+            except queue.Full:
+                try:
+                    self._events.get_nowait()
+                except queue.Empty:
+                    pass
+
+    def _simulate(self, state, target):
+        """Only this worker mutates the model; it never calls Tkinter."""
         try:
-            draw = (model.rand_zero_to_one_executable if s.reference_version == "executable"
-                    else model.rand_zero_to_one)
-            proceed = model.advance_wave_cycle(s, draw=draw)
-            if s.counter == old or not proceed and s.counter < self.target_iteration:
-                self.running = False
-                self.status.set(f"Stopped early | {s.counter} steps")
-            elif s.counter >= self.target_iteration:
-                self.running = False
-                self.status.set(f"Completed | {s.counter} steps")
+            last_frame = time.monotonic()
+            reason = "completed"
+            while state.counter < target:
+                if self._stop_requested.is_set():
+                    reason = "paused"
+                    break
+                before = state.counter
+                draw = (model.rand_zero_to_one_executable
+                        if state.reference_version == "executable"
+                        else model.rand_zero_to_one)
+                proceed = model.advance_wave_cycle(state, draw=draw)
+                if state.counter == before:
+                    reason = "stopped early"
+                    break
+                if not proceed and state.counter < target:
+                    reason = "stopped early"
+                    break
+                # Derive immutable display snapshots only periodically.
+                # This avoids Tk redraw work on every scientific time step.
+                now = time.monotonic()
+                if now - last_frame >= 0.20 and state.counter < target:
+                    self._publish(("frame", self._capture_frame(state)))
+                    last_frame = now
+                if not proceed:
+                    break
+            self._publish(("done", reason, self._capture_frame(state)))
+        except Exception as exc:
+            self._publish(("error", str(exc)))
+
+    def _poll_simulation(self):
+        """Read worker snapshots on Tk's thread and update the live map."""
+        self._poll_id = None
+        latest = None
+        outcome = None
+        while True:
+            try:
+                event = self._events.get_nowait()
+            except queue.Empty:
+                break
+            if event[0] == "frame":
+                latest = event[1]
             else:
-                self.status.set(f"Running | {s.counter}/{self.target_iteration} steps")
-                self._tick_after_id = self.after(1, self.tick)
+                outcome = event
+                if event[0] == "done":
+                    latest = event[2]
+
+        if latest is not None:
+            self._frame = latest
             self._update_progress()
-            self.water_status.set(f"Water level {s.WaterLevel:.3f} m")
-            if not self.running or s.counter % max(1, self._count() // 80) == 0:
-                self.draw()
-        except (ValueError, OSError, IndexError, OverflowError) as exc:
+            self.water_status.set(
+                f"Water level {latest['water_level']:.3f} m")
+            self.draw()
+            if self._stop_requested.is_set() and outcome is None:
+                self.status.set("Pausing after the current model step...")
+            elif outcome is None:
+                self.status.set(
+                    f"Running | {latest['counter']}/{self.target_iteration} steps")
+
+        if outcome is not None:
             self.running = False
-            self.status.set(f"Error at step {s.counter}")
-            messagebox.showerror("Simulation stopped", str(exc))
+            self._busy(False)
+            if outcome[0] == "error":
+                self.status.set("Simulation stopped with an error")
+                messagebox.showerror("Simulation stopped", outcome[1])
+            else:
+                reason = outcome[1]
+                progress = self._frame["counter"] if self._frame else 0
+                if reason == "completed":
+                    self.status.set(f"Completed | {progress} steps")
+                elif reason == "paused":
+                    self.status.set(f"Paused | {progress} steps")
+                else:
+                    self.status.set(f"Stopped early | {progress} steps")
+        if self.running:
+            self._poll_id = self.after(65, self._poll_simulation)
 
     def pause(self):
-        if self._tick_after_id is not None:
-            self.after_cancel(self._tick_after_id)
-            self._tick_after_id = None
-        if self.running and self.state is not None:
-            self.status.set(f"Paused | {self.state.counter} steps")
-        self.running = False
+        """Request a safe stop after the current complete model step."""
+        if self.running:
+            self._stop_requested.set()
+            self.status.set("Pausing after the current model step...")
+        elif self.state is not None:
+            count = self._frame["counter"] if self._frame else self.state.counter
+            self.status.set(f"Paused | {count} steps")
+
+    def close(self):
+        self._stop_requested.set()
+        if self._poll_id is not None:
+            self.after_cancel(self._poll_id)
+        self.master.destroy()
 
     def _queue_draw(self, event=None):
         pending = getattr(self, "_draw_id", None)
@@ -301,12 +416,26 @@ class CEM2DApp(ttk.Frame):
             self.image = ImageTk.PhotoImage(img)
             self.canvas.create_image(x0, y0, image=self.image, anchor="nw")
         except ImportError:
-            for x in range(nx):
-                for y in range(ylow, yhigh):
-                    self.canvas.create_rectangle(
-                        x0 + x * w / nx, y0 + (yhigh - y - 1) * h / nrows,
-                        x0 + (x+1) * w / nx + 0.2, y0 + (yhigh-y) * h / nrows + 0.2,
-                        outline="", fill=viz.color_for_elevation(z[x][y], *self.palette))
+            # Built-in Tk PPM renderer: one canvas item, not thousands of
+            # rectangles. This stays responsive without optional Pillow.
+            source_x = [min(nx - 1, int(x * nx / w)) for x in range(w)]
+            cached_rows = {}
+            pixels = bytearray()
+            for screen_y in range(h):
+                src_y = yhigh - 1 - min(nrows - 1,
+                                       int(screen_y * nrows / h))
+                if src_y not in cached_rows:
+                    colors = [
+                        bytes.fromhex(
+                            viz.color_for_elevation(z[x][src_y], *self.palette)[1:])
+                        for x in range(nx)
+                    ]
+                    cached_rows[src_y] = b"".join(
+                        colors[x] for x in source_x)
+                pixels.extend(cached_rows[src_y])
+            ppm = f"P6\n{w} {h}\n255\n".encode("ascii") + pixels
+            self.image = tk.PhotoImage(data=ppm, format="PPM")
+            self.canvas.create_image(x0, y0, image=self.image, anchor="nw")
 
     def _coast(self, segments, color, x0, y0, w, h, nx, bottom, top):
         c = self.canvas
@@ -327,8 +456,10 @@ class CEM2DApp(ttk.Frame):
                 bx, by = xold + last*(bx-xold), yold + last*(by-yold)
             coords = (x0+(ax+0.5)*w/nx, y0+(top-ay-0.5)*h/(top-bottom),
                       x0+(bx+0.5)*w/nx, y0+(top-by-0.5)*h/(top-bottom))
-            c.create_line(*coords, fill="white", width=5)
-            c.create_line(*coords, fill=color, width=2.8)
+            # A single thin stroke avoids the misleading broad white halo
+            # produced by the former double-stroked contour segments.
+            c.create_line(*coords, fill=color, width=2.4,
+                          capstyle=tk.ROUND, joinstyle=tk.ROUND)
 
     def _axes(self, x0, y0, w, h, nx, bottom, top, cell):
         c = self.canvas
@@ -451,8 +582,10 @@ class CEM2DApp(ttk.Frame):
         if w < 450 or h < 260:
             return
         s = self.state
-        z = viz.elevation_matrix(s)
-        current = viz.contour_segments(z, s.WaterLevel)
+        frame = self._frame
+        z = frame["elevation"]
+        current = frame["waterline"]
+        level = frame["water_level"]
         bottom, top = viz.shoreline_window(s.ymax, self.initial_coast,
                                            current, focus=self.focus.get())
         bottom, top = int(bottom), int(top)
@@ -460,7 +593,7 @@ class CEM2DApp(ttk.Frame):
         pw = w-x0-(195 if self.show_colorbar.get() else 23)
         ph = h-y0-92
         c.create_text(x0+pw/2, 27,
-            text=f"Coastal terrain  |  {s.counter:,} simulation steps",
+            text=f"Coastal terrain  |  {frame['counter']:,} simulation steps",
             fill="#233750", font=("Segoe UI", 14, "bold"))
         self._raster(x0,y0,pw,ph,z,bottom,top)
         if self.show_initial.get():
@@ -475,7 +608,7 @@ class CEM2DApp(ttk.Frame):
         for visible, color, label in (
             (self.show_initial.get(), "#ed122e", "Initial coastline (z=0)"),
             (self.show_current.get(), "#6326bc",
-             f"Current waterline (level={s.WaterLevel:.3f} m)")):
+             f"Sea-connected waterline ({level:.3f} m)")):
             if visible:
                 c.create_line(cursor_x,h-19,cursor_x+25,h-19,
                               fill=color,width=3)
@@ -500,6 +633,9 @@ class CEM2DApp(ttk.Frame):
     def save(self):
         if self.state is None:
             return
+        if self.running or (self._worker is not None and self._worker.is_alive()):
+            self.status.set("Pause the simulation before exporting the DEM")
+            return
         path = filedialog.asksaveasfilename(
             initialfile=f"Coastline_after_{self.state.counter:04d}_steps.asc",
             defaultextension=".asc", filetypes=[("ASCII DEM","*.asc")])
@@ -516,7 +652,8 @@ def main():
     root.title("CEM2D | Coastline Evolution Model")
     root.geometry("1200x760")
     root.minsize(980,580)
-    CEM2DApp(root)
+    app = CEM2DApp(root)
+    root.protocol("WM_DELETE_WINDOW", app.close)
     root.mainloop()
 
 

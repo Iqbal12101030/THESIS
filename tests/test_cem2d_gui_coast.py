@@ -123,5 +123,72 @@ root.destroy()
             self.assertEqual(process.returncode, 0, process.stderr)
 
 
+    def test_live_worker_keeps_tk_responsive_and_pause_finishes_a_step(self):
+        display = shutil.which("xvfb-run")
+        if display is None or importlib.util.find_spec("tkinter") is None:
+            self.skipTest("Tk or Xvfb unavailable")
+        with tempfile.TemporaryDirectory() as td:
+            input_dem = Path(td) / "live.asc"
+            sample_dem(input_dem)
+            script = r'''
+import sys, time, tkinter as tk
+from src.cem2d_python import gui
+gui.messagebox.showerror = lambda title, msg: (_ for _ in ()).throw(
+    AssertionError(title + ": " + str(msg)))
+root = tk.Tk()
+root.geometry("1200x760")
+app = gui.CEM2DApp(root)
+root.update()
+app.dem_path.set(sys.argv[1])
+app.load()
+root.update()
+assert app._frame["counter"] == 0
+from unittest.mock import patch
+with patch.dict(sys.modules, {"PIL": None}):
+    app.draw()
+    assert isinstance(app.image, tk.PhotoImage), type(app.image)
+assert app.plot is not None
+original_step = gui.model.advance_wave_cycle
+def simulated_heavy_step(*args, **kwargs):
+    time.sleep(0.12)
+    return original_step(*args, **kwargs)
+gui.model.advance_wave_cycle = simulated_heavy_step
+app.steps.set("10")
+app.run()
+assert app.running
+assert app.run_button.instate(["disabled"])
+assert app.save_button.instate(["disabled"])
+heartbeat = []
+root.after(40, lambda: heartbeat.append(app._frame["counter"]))
+saw_intermediate_map = False
+limit = time.monotonic() + 10.0
+while app.running and time.monotonic() < limit:
+    root.update()
+    if 0 < app._frame["counter"] < 10:
+        saw_intermediate_map = True
+        assert app.plot is not None
+        assert app.plot[6] is app._frame["elevation"]
+        app.pause()
+        break
+    time.sleep(0.01)
+assert heartbeat == [0], heartbeat
+assert saw_intermediate_map, "No live map frame appeared before completion"
+limit = time.monotonic() + 10.0
+while app.running and time.monotonic() < limit:
+    root.update()
+    time.sleep(0.01)
+assert not app.running, "Pausing failed to stop worker"
+assert app.state.counter == app._frame["counter"]
+assert 0 < app.state.counter < 10, app.state.counter
+assert app.run_button.instate(["!disabled"])
+assert app.save_button.instate(["!disabled"])
+root.destroy()
+'''
+            process = subprocess.run(
+                [display, "-a", sys.executable, "-c", script, str(input_dem)],
+                cwd=ROOT, text=True, capture_output=True, timeout=40)
+            self.assertEqual(process.returncode, 0, process.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

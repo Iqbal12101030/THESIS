@@ -63,6 +63,40 @@ class CoastalVisualizationTests(unittest.TestCase):
         self.assertEqual(v.contour_segments([[-10.0] * 7 for _ in range(5)]),
                          [])
 
+    def test_waterline_traces_only_ocean_connected_wet_cells(self):
+        # North is seaward; the small isolated landward depression is not sea.
+        field = [[-3.0 if y >= 5 else 2.0 for y in range(9)]
+                 for _ in range(9)]
+        field[4][2] = -1.0
+        original = [col[:] for col in field]
+        raw = v.contour_segments(field, 0.0)
+        marine = v.sea_connected_waterline(field, 0.0)
+        self.assertGreater(len(raw), len(marine))
+        self.assertTrue(marine)
+        self.assertTrue(all(p[1] >= 4 for seg in marine for p in seg))
+        self.assertEqual(field, original, "display filtering must not mutate DEM")
+
+        # A reversed coast must still have a seaward-connected shoreline.
+        flipped = [col[::-1] for col in field]
+        other = v.sea_connected_waterline(flipped, 0.0)
+        self.assertTrue(other)
+        self.assertTrue(all(p[1] <= 4 for seg in other for p in seg))
+
+    def test_waterline_treats_water_level_as_a_contour_not_land_color(self):
+        field = [[-2.0 if y >= 4 else 1.0 for y in range(8)]
+                 for _ in range(6)]
+        coastal = v.sea_connected_waterline(field, 0.0)
+        raised = v.sea_connected_waterline(field, 1.5)
+        self.assertTrue(coastal)
+        self.assertEqual(raised, [])
+        self.assertEqual(v.color_for_elevation(1.0, -2.0, 1.0),
+                         v.color_for_elevation(1.0, -2.0, 1.0))
+        # No submerged cell at either cross-shore edge => no defensible
+        # ocean-connected shoreline; do not display inland-only contours.
+        isolated = [[-1.0 if x == 3 and y == 3 else 2.0
+                     for y in range(8)] for x in range(8)]
+        self.assertEqual(v.sea_connected_waterline(isolated), [])
+
     def test_coastline_focus_and_full_domain(self):
         coast = [((2.0, 137.5), (3.0, 137.7))]
         low, high = v.shoreline_window(200, coast)
