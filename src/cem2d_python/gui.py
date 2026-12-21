@@ -11,12 +11,13 @@ class CEM2DApp(ttk.Frame):
         self.state=None
         self.header=None
         self.running=False
+        self.target_iteration=None
         self.dem_path=tk.StringVar()
         self.height=tk.StringVar(value="1.7")
         self.period=tk.StringVar(value="8")
         self.angle=tk.StringVar(value="0")
         self.steps=tk.StringVar(value="100")
-        self.status=tk.StringVar(value="Load a complete 100 m ASCII DEM.")
+        self.status=tk.StringVar(value="Ready | load a complete 100 m ASCII DEM.")
         controls=ttk.Frame(self)
         controls.pack(fill="x")
         ttk.Label(controls,text="DEM").grid(row=0,column=0,sticky="w")
@@ -48,7 +49,8 @@ class CEM2DApp(ttk.Frame):
             s=model.create_state(len(dem),len(dem[0]))
             model.load_dem(s,dem)
             self.state,self.header=s,header
-            self.status.set(f"Loaded {s.xmax} × {s.ymax} cells")
+            self.target_iteration=None
+            self.status.set(f"Ready | iteration 0 (initial, no updates) | {s.xmax} × {s.ymax} cells")
             self.draw()
         except (ValueError,OSError,KeyError,IndexError) as e:
             messagebox.showerror("Load failed",str(e))
@@ -66,10 +68,15 @@ class CEM2DApp(ttk.Frame):
             s.manual_period=float(self.period.get())
             s.manual_angle=float(self.angle.get())
             steps=int(self.steps.get())
-            if s.manual_height<=0 or s.manual_period<=0 or steps<1:
-                raise ValueError("Height, period and steps must be positive")
+            import math
+            if (not all(math.isfinite(v) for v in
+                        (s.manual_height,s.manual_period,s.manual_angle)) or
+                    s.manual_height<=0 or s.manual_period<=0 or steps<1):
+                raise ValueError("Finite angle and positive height, period and steps required")
             s.StopAfter=s.counter+steps-1
+            self.target_iteration=s.counter+steps
             self.running=True
+            self.status.set(f"Running | update {s.counter}/{self.target_iteration} completed")
             self.after(1,self.tick)
         except ValueError as e:
             messagebox.showerror("Invalid settings",str(e))
@@ -81,19 +88,27 @@ class CEM2DApp(ttk.Frame):
         old=s.counter
         try:
             proceed=model.advance_wave_cycle(s)
-            self.status.set(f"Iteration {s.counter}; water level {s.WaterLevel:.3f} m")
             self.draw()
-            if not proceed or s.counter==old:
+            if s.counter==old:
                 self.running=False
-                if s.counter==old:
-                    self.status.set("Stopped: original shoreline search could not continue.")
+                self.status.set(f"Stopped early | iteration {s.counter} | shoreline search failed")
+            elif s.counter>=self.target_iteration:
+                self.running=False
+                self.status.set(f"Completed | iteration {s.counter} | water level {s.WaterLevel:.3f} m")
+            elif not proceed:
+                self.running=False
+                self.status.set(f"Stopped early | iteration {s.counter} of {self.target_iteration}")
             else:
+                self.status.set(f"Running | update {s.counter}/{self.target_iteration} completed")
                 self.after(1,self.tick)
         except (ValueError,IndexError,OverflowError) as e:
             self.running=False
+            self.status.set(f"Error | iteration {s.counter}: {e}")
             messagebox.showerror("Simulation stopped",str(e))
 
     def pause(self):
+        if self.running and self.state is not None:
+            self.status.set(f"Paused | iteration {self.state.counter} | Run starts a new batch")
         self.running=False
 
     def draw(self):
@@ -113,10 +128,13 @@ class CEM2DApp(ttk.Frame):
     def save(self):
         if self.state is None:
             return
-        path=filedialog.asksaveasfilename(defaultextension=".asc",filetypes=[("ASCII DEM","*.asc")])
+        filename=f"Python_after_{self.state.counter:04d}_updates.asc"
+        path=filedialog.asksaveasfilename(initialfile=filename,defaultextension=".asc",
+                                          filetypes=[("ASCII DEM","*.asc")])
         if path:
             try:
                 io.write_dem(path,self.state,self.header)
+                self.status.set(f"Saved | iteration {self.state.counter} | {path}")
             except OSError as e:
                 messagebox.showerror("Save failed",str(e))
 
