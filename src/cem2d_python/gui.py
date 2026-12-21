@@ -2,7 +2,6 @@
 import math
 import queue
 import threading
-import time
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -23,6 +22,7 @@ class CEM2DApp(ttk.Frame):
         self._worker = None
         self._events = queue.Queue(maxsize=3)
         self._stop_requested = threading.Event()
+        self._frame_ack = threading.Event()
         self._poll_id = None
         self._tick_after_id = None
         self.water_config = self.last_mode = None
@@ -214,7 +214,8 @@ class CEM2DApp(ttk.Frame):
             "elevation": elevation,
             "counter": state.counter,
             "water_level": level,
-            "waterline": viz.sea_connected_waterline(elevation, level),
+            "waterline": viz.sea_connected_waterline(
+                elevation, level + max(0.0, float(state.WDThreshold))),
         }
 
     def _busy(self, busy):
@@ -240,6 +241,7 @@ class CEM2DApp(ttk.Frame):
             self.target_iteration = None
             self._update_progress()
             self.status.set(f"Loaded | {len(dem)} × {len(dem[0])} cells | day 0")
+            self.view_state.set("READY  ·  DAY 0")
             self.draw()
         except (ValueError, OSError, KeyError, IndexError) as exc:
             messagebox.showerror("DEM load failed", str(exc))
@@ -278,24 +280,26 @@ class CEM2DApp(ttk.Frame):
             self.target_iteration = start_day + count
             self._events = queue.Queue(maxsize=3)
             self._stop_requested = threading.Event()
+            self._frame_ack = threading.Event()
             self.running = True
             self._busy(True)
             self.status.set(
                 f"Running | day {s.counter}/{self.target_iteration} | live map")
+            self.view_state.set(f"LIVE  ·  DAY {s.counter:,}")
             self._update_progress()
             self._worker = threading.Thread(
                 target=self._simulate,
                 args=(s, self.target_iteration, display_every, start_day),
                 name="ICEM-reference-model", daemon=True)
             self._worker.start()
-            self._poll_id = self.after(60, self._poll_simulation)
+            self._poll_id = self.after(120, self._poll_simulation)
         except (ValueError, OSError, IndexError) as exc:
             self.running = False
             self._busy(False)
             messagebox.showerror("Invalid settings", str(exc))
 
     def _publish(self, event):
-        """Nonblocking latest-frame queue; intermediate frames may be dropped."""
+        """Bounded worker-to-UI event queue; the worker awaits each displayed frame."""
         while True:
             try:
                 self._events.put_nowait(event)
@@ -309,7 +313,6 @@ class CEM2DApp(ttk.Frame):
     def _simulate(self, state, target, display_every, start_day):
         """Only this worker mutates the model; it never calls Tkinter."""
         try:
-            last_frame = time.monotonic()
             reason = "completed"
             while state.counter < target:
                 if self._stop_requested.is_set():
@@ -326,14 +329,17 @@ class CEM2DApp(ttk.Frame):
                 if not proceed and state.counter < target:
                     reason = "stopped early"
                     break
-                # Derive immutable display snapshots only periodically.
-                # This avoids Tk redraw work on every scientific time step.
-                now = time.monotonic()
+                # Show each requested completed-day frame before advancing.
+                # The GUI acknowledges the snapshot after drawing it. This
+                # prevents short/fast runs jumping directly to their result.
+                # Only one bounded snapshot is held at a time.
                 if (state.counter < target
-                        and (state.counter - start_day) % display_every == 0
-                        and now - last_frame >= 0.20):
+                        and (state.counter - start_day) % display_every == 0):
+                    self._frame_ack.clear()
                     self._publish(("frame", self._capture_frame(state)))
-                    last_frame = now
+                    while not self._frame_ack.wait(0.05):
+                        if self._stop_requested.is_set():
+                            break
                 if not proceed:
                     break
             self._publish(("done", reason, self._capture_frame(state)))
@@ -362,9 +368,12 @@ class CEM2DApp(ttk.Frame):
             self._update_progress()
             self.water_status.set(
                 f"Water level {latest['water_level']:.3f} m")
+            self.view_state.set(f"LIVE  ·  DAY {latest['counter']:,}")
             self.draw()
+            self._frame_ack.set()
             if self._stop_requested.is_set() and outcome is None:
                 self.status.set("Pausing after the current model step...")
+            self.view_state.set("PAUSING")
             elif outcome is None:
                 self.status.set(
                     f"Running | day {latest['counter']}/{self.target_iteration}")
@@ -374,18 +383,23 @@ class CEM2DApp(ttk.Frame):
             self._busy(False)
             if outcome[0] == "error":
                 self.status.set("Simulation stopped with an error")
+                self.view_state.set("STOPPED")
                 messagebox.showerror("Simulation stopped", outcome[1])
             else:
                 reason = outcome[1]
                 progress = self._frame["counter"] if self._frame else 0
                 if reason == "completed":
                     self.status.set(f"Completed | day {progress}")
+                    self.view_state.set(f"COMPLETE  ·  DAY {progress:,}")
                 elif reason == "paused":
                     self.status.set(f"Paused | day {progress}")
+                    self.view_state.set(f"PAUSED  ·  DAY {progress:,}")
                 else:
                     self.status.set(f"Stopped early | day {progress}")
+                    self.view_state.set(f"STOPPED  ·  DAY {progress:,}")
         if self.running:
-            self._poll_id = self.after(65, self._poll_simulation)
+            # About eight readable frames per second, even for very fast steps.
+            self._poll_id = self.after(120, self._poll_simulation)
 
     def pause(self):
         """Request a safe stop after the current complete model step."""
@@ -398,6 +412,7 @@ class CEM2DApp(ttk.Frame):
 
     def close(self):
         self._stop_requested.set()
+        self._frame_ack.set()
         if self._poll_id is not None:
             self.after_cancel(self._poll_id)
         self.master.destroy()
@@ -607,7 +622,7 @@ class CEM2DApp(ttk.Frame):
         pw = w-x0-(195 if self.show_colorbar.get() else 23)
         ph = h-y0-92
         c.create_text(x0+pw/2, 27,
-            text=f"Coastal terrain  |  Day {frame['counter']:,}",
+            text=f"Terrain elevation  |  Day {frame['counter']:,}",
             fill="#233750", font=("Segoe UI", 14, "bold"))
         self._raster(x0,y0,pw,ph,z,bottom,top)
         if self.show_initial.get():
@@ -620,9 +635,9 @@ class CEM2DApp(ttk.Frame):
             self._colorbar(x0+pw+20,y0,ph,z,bottom,top)
         cursor_x = x0
         for visible, color, label in (
-            (self.show_initial.get(), "#ed122e", "Initial coastline (z=0)"),
+            (self.show_initial.get(), "#ed122e", "Initial shoreline (z=0 m)"),
             (self.show_current.get(), "#6326bc",
-             f"Sea-connected waterline ({level:.3f} m)")):
+             f"Current shoreline (water level {level:.3f} m)")):
             if visible:
                 c.create_line(cursor_x,h-19,cursor_x+25,h-19,
                               fill=color,width=3)
@@ -651,7 +666,7 @@ class CEM2DApp(ttk.Frame):
             self.status.set("Pause the simulation before exporting the DEM")
             return
         path = filedialog.asksaveasfilename(
-            initialfile=f"IqbalCoast_after_day_{self.state.counter:04d}.asc",
+            initialfile=f"BCEM_day_{self.state.counter:04d}.asc",
             defaultextension=".asc", filetypes=[("ASCII DEM","*.asc")])
         if path:
             try:
@@ -663,7 +678,7 @@ class CEM2DApp(ttk.Frame):
 
 def main():
     root=tk.Tk()
-    root.title("Iqbal Coastal Evolution Model (ICEM)")
+    root.title("BCEM")
     root.geometry("1200x760")
     root.minsize(980,580)
     app = CEM2DApp(root)
