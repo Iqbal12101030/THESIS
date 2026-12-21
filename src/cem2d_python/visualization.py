@@ -1,0 +1,162 @@
+"""Presentation-only DEM rendering helpers (no changes to CEM2D physics).
+
+CEM2D stores model-domain elevations with a constant maxDomainDepth offset.
+Plot seabed/land elevations after subtracting that offset, in metres relative
+to the input DEM's vertical reference. A hydrodynamic water level or wave
+height must never change the fixed land/bathymetry color classification.
+"""
+import math
+from pathlib import Path
+
+
+SEA_STOPS = ((0.0, (161, 201, 229)), (0.45, (50, 116, 182)),
+             (1.0, (11, 43, 102)))
+LAND_STOPS = ((0.0, (237, 213, 164)), (0.5, (167, 119, 79)),
+              (1.0, (66, 39, 30)))
+
+
+def elevation_matrix(state):
+    """Central N-column DEM, x-major and south-up, relative to DEM datum."""
+    datum = state.maxDomainDepth
+    return [[float(state.TElevationDomain[x][y] - datum)
+             for y in range(state.ymax)]
+            for x in range(state.xDisplayStart, state.xDisplayEnd)]
+
+
+def range_for_elevations(elevation):
+    values = [v for col in elevation for v in col if math.isfinite(v)]
+    if not values:
+        raise ValueError("DEM has no finite elevation values")
+    # Split water and land at the fixed input datum (z=0), not a wave height
+    # or instantaneous sea level. Keep one palette for each material region.
+    return min(0.0, min(values)), max(0.0, max(values))
+
+
+def _interpolate(stops, fraction):
+    fraction = max(0.0, min(1.0, fraction))
+    for (x0, c0), (x1, c1) in zip(stops, stops[1:]):
+        if fraction <= x1:
+            blend = (fraction - x0) / (x1 - x0)
+            return tuple(round(a + blend * (b - a)) for a, b in zip(c0, c1))
+    return stops[-1][1]
+
+
+def color_for_elevation(elevation, minimum, maximum):
+    """Blue for physical seabed below z=0; tan/brown for land at or above 0."""
+    if not math.isfinite(elevation):
+        return "#dedede"
+    if elevation < 0:
+        magnitude = max(0.0, -minimum)
+        rgb = _interpolate(SEA_STOPS, abs(elevation) / magnitude if magnitude else 0.0)
+    else:
+        magnitude = max(0.0, maximum)
+        rgb = _interpolate(LAND_STOPS, elevation / magnitude if magnitude else 0.0)
+    return "#{:02x}{:02x}{:02x}".format(*rgb)
+
+
+def contour_segments(elevation, level=0.0):
+    """Interpolated isoline segments (x,y measured in grid cell-centre units).
+
+    Unlike one shoreline height per column, marching squares preserves
+    headlands, islands and multiple shoreline branches. An ambiguous saddle
+    is connected consistently; no invented geographic location is inferred.
+    """
+    nx = len(elevation)
+    if nx < 2:
+        return []
+    ny = len(elevation[0])
+    if ny < 2 or any(len(col) != ny for col in elevation):
+        raise ValueError("DEM must be a rectangular grid of at least 2x2")
+    result = []
+    for x in range(nx - 1):
+        for y in range(ny - 1):
+            values = (elevation[x][y], elevation[x + 1][y],
+                      elevation[x + 1][y + 1], elevation[x][y + 1])
+            corners = ((x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1))
+            edges = ((0, 1), (1, 2), (2, 3), (3, 0))
+            crossings = []
+            for a, b in edges:
+                va, vb = values[a], values[b]
+                if (va >= level) == (vb >= level):
+                    continue
+                weight = (level - va) / (vb - va)
+                xa, ya = corners[a]
+                xb, yb = corners[b]
+                crossings.append((xa + weight * (xb - xa),
+                                  ya + weight * (yb - ya)))
+            if len(crossings) == 2:
+                result.append((crossings[0], crossings[1]))
+            elif len(crossings) == 4:
+                result.append((crossings[0], crossings[1]))
+                result.append((crossings[2], crossings[3]))
+    return result
+
+
+def shoreline_window(ny, *segment_sets, focus=True):
+    """Display viewport in cross-shore cell-edge units [0,ny]."""
+    if not focus:
+        return 0.0, float(ny)
+    samples = [p[1] for segments in segment_sets for segment in segments
+               for p in segment]
+    if not samples:
+        return 0.0, float(ny)
+    low = min(samples)
+    high = max(samples)
+    pad = max(8.0, min(25.0, ny * 0.055))
+    start = max(0.0, math.floor(low - pad))
+    stop = min(float(ny), math.ceil(high + pad + 1))
+    minimum = min(float(ny), 36.0)
+    if stop - start < minimum:
+        midpoint = (start + stop) / 2
+        start = max(0.0, midpoint - minimum / 2)
+        stop = min(float(ny), start + minimum)
+        start = max(0.0, stop - minimum)
+    return start, stop
+
+
+def geographic_corners(dem_path, header, bottom=0.0, top=None):
+    """Return displayed geographic corner coords, or {} if CRS unavailable.
+
+    A 100 m ESRI ASCII grid header does not identify its horizontal CRS.
+    Require a matching .prj/.wkt sidecar and pyproj for a trustworthy
+    transformation to WGS84. No optional geolocation is invented.
+    """
+    path = Path(dem_path)
+    wkt_path = next((p for p in (
+        path.with_suffix(".prj"), path.with_suffix(".PRJ"),
+        path.with_suffix(".wkt")) if p.is_file()), None)
+    if wkt_path is None:
+        return {}
+    try:
+        from pyproj import CRS, Transformer
+        source = CRS.from_wkt(wkt_path.read_text(encoding="utf-8-sig"))
+        x0 = float(header["xllcorner"])
+        y0 = float(header["yllcorner"])
+        size = float(header["cellsize"])
+        nx = int(header["ncols"])
+        ny = int(header["nrows"])
+        top = float(ny) if top is None else top
+        transformer = Transformer.from_crs(source, CRS.from_epsg(4326),
+                                            always_xy=True)
+        corners = {}
+        for name, x, y in (
+            ("NW", x0, y0 + top * size),
+            ("NE", x0 + nx * size, y0 + top * size),
+            ("SW", x0, y0 + bottom * size),
+            ("SE", x0 + nx * size, y0 + bottom * size),
+        ):
+            longitude, latitude = transformer.transform(x, y)
+            if not all(math.isfinite(v) for v in (longitude, latitude)):
+                return {}
+            if abs(latitude) > 90 or abs(longitude) > 180:
+                return {}
+            corners[name] = (latitude, longitude)
+        return corners
+    except (ImportError, OSError, ValueError, KeyError):
+        return {}
+
+
+def corner_text(latitude, longitude):
+    return "{:.5f}° {}, {:.5f}° {}".format(
+        abs(latitude), "N" if latitude >= 0 else "S",
+        abs(longitude), "E" if longitude >= 0 else "W")
