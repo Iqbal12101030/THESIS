@@ -18,8 +18,6 @@ def build(app):
     map_panel = ttk.Frame(workspace)
     map_panel.pack(side="left", fill="both", expand=True)
 
-    # Framed simulation viewport: a thin outer stroke, dark header and
-    # uninterrupted white map canvas. The frame resizes with the window.
     viewport = tk.Frame(map_panel, bg="#bccfdd", padx=2, pady=2)
     viewport.pack(fill="both", expand=True)
     viewport_inner = tk.Frame(viewport, bg="#ffffff")
@@ -60,7 +58,6 @@ def build(app):
     scroll_shell.pack(fill="both", expand=True)
     scroll = tk.Canvas(scroll_shell, bg="#f3f6fa", borderwidth=0,
                        highlightthickness=0, width=319)
-    # A restrained, wider scrollbar: muted blue handle on a pale track.
     scrollbar = ttk.Scrollbar(scroll_shell, orient="vertical",
                               style="Coastal.Vertical.TScrollbar",
                               command=scroll.yview)
@@ -81,7 +78,6 @@ def build(app):
 
     def bind_wheel(widget):
         widget.bind("<MouseWheel>", wheel, add="+")
-        # Tk on Linux generates button-4/5 rather than MouseWheel events.
         widget.bind("<Button-4>", lambda event: scroll.yview_scroll(-1, "units"), add="+")
         widget.bind("<Button-5>", lambda event: scroll.yview_scroll(1, "units"), add="+")
         for child in widget.winfo_children():

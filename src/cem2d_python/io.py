@@ -1,4 +1,4 @@
-# CEM2D Python reference port, GPL v3; see references/cem2d-v1.1.
+# Derived reference code, GPL-3.0; see ../../LICENSE.
 """Input/output for the archived 100 m CEM2D numerical reference."""
 import math
 import gzip

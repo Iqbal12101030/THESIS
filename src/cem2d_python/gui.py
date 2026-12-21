@@ -1,4 +1,4 @@
-"""Coastline-first interface for already implemented CEM2D Python features."""
+"""BCEM desktop interface."""
 import math
 import queue
 import threading
@@ -260,7 +260,6 @@ class CEM2DApp(ttk.Frame):
             if s.reference_version != self._version():
                 raise ValueError("Reload DEM after changing the reference version")
             if s.counter == 0:
-                # Retain the original initialization order and model defaults.
                 self._initialize(count)
                 s = self.state
             else:
@@ -277,9 +276,6 @@ class CEM2DApp(ttk.Frame):
                 s.StopAfter = s.counter + count - 1
             start_day = s.counter
             self.target_iteration = start_day + count
-            # Bound preview memory independently of the run duration.
-            # A typical small grid can retain hundreds of frames; large
-            # grids retain fewer to avoid exhausting desktop RAM.
             cells = max(1, s.xmax * s.ymax)
             max_frames = max(4, min(192, 48_000_000 // (cells * 32)))
             self._events = queue.Queue(maxsize=max_frames)
@@ -293,7 +289,7 @@ class CEM2DApp(ttk.Frame):
             self._worker = threading.Thread(
                 target=self._simulate,
                 args=(s, self.target_iteration, display_every, start_day),
-                name="ICEM-reference-model", daemon=True)
+                name="BCEM-model", daemon=True)
             self._worker.start()
             self._poll_id = self.after(120, self._poll_simulation)
         except (ValueError, OSError, IndexError) as exc:
@@ -332,9 +328,6 @@ class CEM2DApp(ttk.Frame):
                 if not proceed and state.counter < target:
                     reason = "stopped early"
                     break
-                # Record each requested day without slowing the scientific
-                # worker or changing clock-dependent stochastic forcing.
-                # The UI plays these true model states at a readable speed.
                 if (state.counter < target
                         and (state.counter - start_day) % display_every == 0):
                     self._publish(("frame", self._capture_frame(state)))
@@ -391,8 +384,6 @@ class CEM2DApp(ttk.Frame):
                         self.view_state.set(f"STOPPED  ·  DAY {progress:,}")
 
         if self.running:
-            # At most eight redraws per second; the numerical worker is never
-            # deliberately slowed for visualization.
             self._poll_id = self.after(120, self._poll_simulation)
 
     def pause(self):
@@ -401,8 +392,6 @@ class CEM2DApp(ttk.Frame):
             self._stop_requested.set()
             self.status.set("Pausing after the current model step...")
             self.view_state.set("PAUSING")
-            # Discard obsolete previews on explicit Pause; retain the latest
-            # final event if the worker has already completed.
             last_terminal = None
             while True:
                 try:
@@ -451,8 +440,6 @@ class CEM2DApp(ttk.Frame):
             self.image = ImageTk.PhotoImage(img)
             self.canvas.create_image(x0, y0, image=self.image, anchor="nw")
         except ImportError:
-            # Built-in Tk PPM renderer: one canvas item, not thousands of
-            # rectangles. This stays responsive without optional Pillow.
             source_x = [min(nx - 1, int(x * nx / w)) for x in range(w)]
             cached_rows = {}
             pixels = bytearray()
@@ -491,8 +478,6 @@ class CEM2DApp(ttk.Frame):
                 bx, by = xold + last*(bx-xold), yold + last*(by-yold)
             coords = (x0+(ax+0.5)*w/nx, y0+(top-ay-0.5)*h/(top-bottom),
                       x0+(bx+0.5)*w/nx, y0+(top-by-0.5)*h/(top-bottom))
-            # A single thin stroke avoids the misleading broad white halo
-            # produced by the former double-stroked contour segments.
             c.create_line(*coords, fill=color, width=2.4,
                           capstyle=tk.ROUND, joinstyle=tk.ROUND)
 
@@ -546,7 +531,6 @@ class CEM2DApp(ttk.Frame):
             regions.append(("seabed", seabed_sum / seabed_count))
         if land_count:
             regions.append(("land", land_sum / land_count))
-        # Larger grid-row indices appear at the top of this south-up DEM view.
         regions.sort(key=lambda item: -item[1])
         n = min(150, max(48, int((height - 80) / 2)))
         for index, (kind, _) in enumerate(regions):
@@ -569,7 +553,6 @@ class CEM2DApp(ttk.Frame):
             for pixel in range(n):
                 fraction = pixel / max(1, n - 1)
                 value = start + (end - start) * fraction
-                # z=0 is land in the renderer; keep the seabed swatch blue.
                 if kind == "seabed":
                     value = min(-1e-12, value)
                 else:
