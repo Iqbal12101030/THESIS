@@ -1,19 +1,11 @@
 # Baseline verification on Windows
 
-Install Python 3.12 with Tkinter and the Windows Python launcher. Extract the repository ZIP. Double-click Run_Tests.bat, then Start_CEM2D.bat.
+Install Python 3.12, extract the repository ZIP and run `Run_Tests.bat`.
 
-Use the original QuickStart DEM_Example.txt in both applications. Select manual waves: height 0.6 m, period 8 s, angle 15 degrees. Disable optional forcing, sources and sinks in the original application. Confirm matching model parameters and iteration counts before comparison.
+For the **B_01 benchmark**, follow [the verified C#-checkpoint alignment procedure](b01_verification.md) instead of comparing an original `DEM_File_30.dat` directly to a 30-iteration Python GUI export.
 
-For a 30-iteration Python run, open Command Prompt in the repository root:
+The original executable labels a completed morphology update **before** incrementing its C# counter. Consequently, its counter-30 output is recorded after **31** completed updates, not 30. The full 106-column periodic C# grid must also be cropped to its 53-column central computational window before numerical comparison.
 
-```bat
-py -3 -m src.cem2d_python "E:\Thesis\CEM2D_Original\INPUT_FILES\DEM_Example.txt" --steps 30 --height 0.6 --period 8 --angle 15 --output python_30.asc
-```
+Use `tools/run_reference_checkpoints.py` to generate Python snapshots at equivalent computational stages, and `tools/compare_dem.py --crop-reference-center` for dimensional alignment and error metrics.
 
-Adjust the DEM path to its actual location. Save the original model metadata and output grids at matching counters. The Python ASCII export contains the central display window, whereas original outputs may contain the full padded domain. Do not compare differently shaped arrays or assume identical datum or row orientation. The comparison utility rejects mismatched dimensions; establish the correct alignment from the original output format first.
-
-```bat
-py -3 tools\compare_dem.py original_aligned.asc python_30.asc
-```
-
-Exact equality and error statistics are reported separately. This procedure does not establish equivalence until the original executable has been run and its outputs compared.
+The original stochastic random sequence was not recorded. Equal wave parameters and aligned counters are necessary but do not guarantee exact numerical equality. This verification workflow does **not** modify CEM2D's physical or numerical equations.
