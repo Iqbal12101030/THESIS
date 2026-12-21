@@ -1,5 +1,5 @@
 # Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
-# License: ../../references/cem2d-v1.1/LICENSE-GPL-3.0.txt
+# License: ../../LICENSE
 """state"""
 
 
