@@ -416,12 +416,26 @@ class CEM2DApp(ttk.Frame):
             self.image = ImageTk.PhotoImage(img)
             self.canvas.create_image(x0, y0, image=self.image, anchor="nw")
         except ImportError:
-            for x in range(nx):
-                for y in range(ylow, yhigh):
-                    self.canvas.create_rectangle(
-                        x0 + x * w / nx, y0 + (yhigh - y - 1) * h / nrows,
-                        x0 + (x+1) * w / nx + 0.2, y0 + (yhigh-y) * h / nrows + 0.2,
-                        outline="", fill=viz.color_for_elevation(z[x][y], *self.palette))
+            # Built-in Tk PPM renderer: one canvas item, not thousands of
+            # rectangles. This stays responsive without optional Pillow.
+            source_x = [min(nx - 1, int(x * nx / w)) for x in range(w)]
+            cached_rows = {}
+            pixels = bytearray()
+            for screen_y in range(h):
+                src_y = yhigh - 1 - min(nrows - 1,
+                                       int(screen_y * nrows / h))
+                if src_y not in cached_rows:
+                    colors = [
+                        bytes.fromhex(
+                            viz.color_for_elevation(z[x][src_y], *self.palette)[1:])
+                        for x in range(nx)
+                    ]
+                    cached_rows[src_y] = b"".join(
+                        colors[x] for x in source_x)
+                pixels.extend(cached_rows[src_y])
+            ppm = f"P6\\n{w} {h}\\n255\\n".encode("ascii") + pixels
+            self.image = tk.PhotoImage(data=ppm, format="PPM")
+            self.canvas.create_image(x0, y0, image=self.image, anchor="nw")
 
     def _coast(self, segments, color, x0, y0, w, h, nx, bottom, top):
         c = self.canvas
