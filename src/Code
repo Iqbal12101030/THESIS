@@ -14,8 +14,9 @@ PI = 3.141592654
 G = struct.unpack("f", struct.pack("f", 9.81))[0]
 
 
+# Domain and model parameters
 def create_state(xmax, ymax, cell_width=100, initial_depth=10, init_beach=25):
-    """Allocate the original grid and shoreline arrays without Windows Forms."""
+    """Domain and model parameters"""
     from types import SimpleNamespace
     if xmax < 6 or ymax < 5:
         raise ValueError("Grid is too small for CEM2D boundary/search routines")
@@ -63,6 +64,7 @@ def create_state(xmax, ymax, cell_width=100, initial_depth=10, init_beach=25):
     return s
 
 
+# Initial elevation and sediment grid
 def load_dem(s, dem):
    
     if len(dem) != s.xmax or any(len(col) != s.ymax for col in dem):
@@ -101,8 +103,9 @@ def load_dem(s, dem):
             s.TotalSediment += s.Volume[x][y]
 
 
+# Periodic boundary conditions
 def periodic_boundary_copy(s):
-    """Original PeriodicBoundaryCopy, lines 4318–4420."""
+    """Periodic boundary conditions"""
     names = ("AllRock", "TypeOfRock", "PercentFullSand", "PercentFullRock",
              "AboveTideOLD", "AboveWater", "ShorelineCell", "Linear_Shoreline",
              "Age", "Elevation", "Volume", "PreviousVolume", "VolumeChange",
@@ -117,9 +120,10 @@ def periodic_boundary_copy(s):
                     grid[x + offset][y] = grid[x][y]
 
 
+# Tide and sea-level forcing
 def configure_water_levels(s, low_tide=0.0, high_water_height=0.0,
                            slr=0.0, slr_years=1, step_slr=False):
-    """Water-level arrays from initialise(), with the original 4380-step tide."""
+    """Tide and sea-level forcing"""
     if s.DoTides == 1:
         s.WaterLevel, s.HighWaterHeight = low_tide, high_water_height
         rate = 4380
@@ -154,14 +158,16 @@ def configure_water_levels(s, low_tide=0.0, high_water_height=0.0,
                 s.SLRArray[x] = value
 
 
+# Random wave sampling
 def rand_zero_to_one():
-    """Same discrete distribution as CEM2D; Python RNG sequence is different."""
+    """Random wave sampling"""
     import random
     return random.randrange(1, 1001)/1000.0
 
 
+# Offshore wave direction
 def find_wave_angle(s, draw=rand_zero_to_one):
-    """Original FindWaveAngle(), lines 4891–5000."""
+    """Offshore wave direction"""
     angle = 0.0
     if s.WaveIn == 0:
         angle = draw()*PI/4.0

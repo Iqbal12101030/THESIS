@@ -1,4 +1,4 @@
-"""Regression run on the checksum-verified uploaded DEM; Python only."""
+"""test cem2d author grid"""
 import gzip
 import hashlib
 import math

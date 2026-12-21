@@ -1,5 +1,5 @@
 # Derived from CEM2D v1.1 © 2019 Chloe Leach, GNU GPL v3.
-"""Original numerical reports, separate from the simulation and GUI."""
+"""reporting"""
 from pathlib import Path
 from .model import PI, _divide, _grid_at
 
@@ -31,7 +31,7 @@ def _grid_file(path, grid, s, reverse=False):
 
 
 def results_data(s, root="OUTPUT_FILES"):
-    """Original ResultsData (22325–22731), including historical quirks."""
+    """Results data"""
     folder = _run_folder(s, root)/"Results"
     folder.mkdir(exist_ok=True)
     if s.counter == 0:
@@ -48,7 +48,6 @@ def results_data(s, root="OUTPUT_FILES"):
             f.write(_row([s.counter,s.WaterLevel,s.Asym,s.Highness])+"\n")
     _series(folder,"Sinuosity.out",s,"Counter Sinuosity",
             [s.counter,s.TotalBeachCells/s.pbEnd])
-    # Original accumulators are NOT reset between calls.
     for y in range(s.ymax):
         for x in range(s.pbEnd):
             if s.AboveWater[x][y] == 1:
@@ -61,7 +60,6 @@ def results_data(s, root="OUTPUT_FILES"):
     _grid_file(folder/"Volume.out",s.Volume,s)
     if s.counter == 0:
         _grid_file(folder/"cs_elev.out",s.Volume,s,True)
-        # These constants are specific to the authors' original DEM.
         start_cells, start_vol = 96, 149580000
         s.Start_Vol_Wet = s.Vol_Wet+start_vol
         s.Start_Cells_Wet = s.Cells_Wet+start_cells
@@ -146,7 +144,7 @@ def results_data(s, root="OUTPUT_FILES"):
 
 
 def wave_out_file(s, root="OUTPUT_FILES"):
-    """Original WaveOutFile: first record is radians; later records are -degrees."""
+    """Wave out file"""
     folder=_run_folder(s,root)
     angle=s.WaveAngle if s.counter==0 else -s.WaveAngle*(180/PI)
     with (folder/"wavedata.out").open("w" if s.counter==0 else "a") as f:
@@ -154,7 +152,7 @@ def wave_out_file(s, root="OUTPUT_FILES"):
 
 
 def sand_output(s, root="OUTPUT_FILES"):
-    """Original SandOutput: the accumulated SandAmount is commented out."""
+    """Sand output"""
     folder=Path(root)
     folder.mkdir(parents=True,exist_ok=True)
     _grid_file(folder/"TDomain.out",s.TElevationDomain,s,True)
@@ -162,7 +160,7 @@ def sand_output(s, root="OUTPUT_FILES"):
 
 
 def meta_file(s, root="OUTPUT_FILES"):
-    """Original MetaFile metadata."""
+    """Meta file"""
     folder=Path(root)
     folder.mkdir(parents=True,exist_ok=True)
     fields=[("OffShoreWvHt",s.OffShoreWvHt),("Period",s.Period),("Asym",s.Asym),
@@ -175,7 +173,7 @@ def meta_file(s, root="OUTPUT_FILES"):
 
 
 def dem_snapshot(s,root="OUTPUT_FILES"):
-    """Four original CEMmain DEM output products, including periodic padding."""
+    """Dem snapshot"""
     folder=_run_folder(s,root)
     prefix=f"{s.Restart_count}_" if s.autorestart==1 else ""
     header=(f"ncols {s.pbEnd}\nnrows {s.ymax}\nxllcorner 0\nyllcorner 0\n"
@@ -202,7 +200,7 @@ def dem_snapshot(s,root="OUTPUT_FILES"):
 
 
 def original_reporter(event,s):
-    """Default original numerical report callback. Images belong to the UI."""
+    """Original reporter"""
     if event=="results":
         results_data(s)
     elif event=="wave":

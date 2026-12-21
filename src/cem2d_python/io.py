@@ -1,10 +1,10 @@
 # CEM2D Python reference port, GPL v3; see references/cem2d-v1.1.
-"""Headless input/output for the CEM2D numerical model."""
+"""io"""
 from pathlib import Path
 
 
 def read_dem(path):
-    """Read an ESRI ASCII grid as [x][y], with y increasing northward."""
+    """Read dem"""
     with Path(path).open() as f:
         header = dict(line.lower().split() for line in (f.readline() for _ in range(6)))
         nx, ny = int(header["ncols"]), int(header["nrows"])
@@ -19,7 +19,7 @@ def read_dem(path):
 
 
 def write_dem(path, s, header):
-    """Save model-datum elevation (TElevationDomain) for the unpadded domain."""
+    """Write dem"""
     with Path(path).open("w") as f:
         for key, value in (("ncols", s.xmax), ("nrows", s.ymax),
                            ("xllcorner", header["xllcorner"]),
@@ -32,7 +32,7 @@ def write_dem(path, s, header):
 
 
 def real_wave_in(s):
-    """Read cyclic angle/period/height triples as in RealWaveIn()."""
+    """Real wave in"""
     from pathlib import Path
     if s.autorestart == 1:
         s.readwavename = f"INPUT_FILES/WaveClimate/WaveClimate_{s.Restart_count}.dat"

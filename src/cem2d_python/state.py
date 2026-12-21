@@ -1,10 +1,10 @@
 # Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
 # License: ../../references/cem2d-v1.1/LICENSE-GPL-3.0.txt
-"""Supporting storage allocation for the numerical model."""
+"""state"""
 
 
 def allocate_arrays(s, ymax):
-    """Allocate original grid and shoreline storage with unchanged defaults."""
+    """Allocate arrays"""
     groups = (
         (0, "AllBeach AllRock AboveWater Age ShorelineCell Linear_Shoreline LowestX LowestY"),
         (False, "AboveTideOLD"), ("\0", "TypeOfRock"),

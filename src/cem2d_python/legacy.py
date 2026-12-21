@@ -1,10 +1,10 @@
 # Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
-"""Historical inactive routines, retained for comparison only."""
+"""legacy"""
 import math
 from .model import _grid_at, _divide, depth_elevation
 
 def find_next_tide_cell_1(s, x, y, z):
-    """Direct transcription of archived lines 5914–6594."""
+    """Find next tide cell 1"""
     if (s.Y[z - 1] == s.Y[z])  and  (s.X[z - 1] == s.X[z] - 1):
         if _grid_at(s.AboveWater, x, y + 1) == 1:
             s.NextX = x
@@ -358,7 +358,7 @@ def find_next_tide_cell_1(s, x, y, z):
 
 
 def find_next_tide_cell_jan23(s, x, y, z):
-    """Direct transcription of archived lines 6595–7544."""
+    """Find next tide cell jan23"""
     a = 1
     b = 1
     if (s.Y[z - a] == s.Y[z])  and  (s.X[z - a] == s.X[z] - a):
@@ -871,7 +871,7 @@ def find_next_tide_cell_jan23(s, x, y, z):
 
 
 def oops_im_diffusing_old(s):
-    """Original lines 11798–12221: two sweeps before elevation recalculation."""
+    """Oops im diffusing old"""
     for repeat in range(2):
         for x in range(1,s.pbEnd-1):
             for y in range(1,s.ymax-1):

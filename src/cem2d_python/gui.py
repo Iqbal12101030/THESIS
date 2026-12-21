@@ -1,8 +1,4 @@
-"""Simple Python replacement interface for the CEM2D reference engine.
-
-This is not a pixel-for-pixel port of the original Windows Forms application.
-Run: python -m src.cem2d_python.gui
-"""
+"""gui"""
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from . import model, io
@@ -106,7 +102,6 @@ class CEM2DApp(ttk.Frame):
         s=self.state
         self.canvas.delete("all")
         scale=max(1,min(self.canvas.winfo_width()//s.xmax,self.canvas.winfo_height()//s.ymax))
-        # One pixel per grid cell, enlarged with nearest-neighbour interpolation.
         self.image=tk.PhotoImage(width=s.xmax,height=s.ymax)
         for y in range(s.ymax):
             colors=["#c5ab80" if s.AboveWater[x][s.ymax-1-y]==1 else "#5ba6ca"

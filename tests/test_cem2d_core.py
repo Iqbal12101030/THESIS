@@ -1,4 +1,4 @@
-"""Python-only regression checks for CEM2D core."""
+"""test cem2d core"""
 import copy
 import math
 from pathlib import Path
@@ -27,8 +27,6 @@ METHODS = {
     "FindTideBeachCells": m.find_tide_beach_cells, "FindRockCells": m.find_rock_cells,
 }
 
-# Types match fields in the original C# source. Static scalar fields become
-# instance fields here solely to isolate test cases.
 SCALARS = {
     "int": "TotalBeachCells TotalRockCells MaxBeachLength xmax ymax pbEnd xDisplayStart xDisplayEnd CellWidth InitialDepth InitBeach DepthShoreface MaxDist counter FlowZeroCount Resuldata_freq autorestart Restart_count NextX NextY BehindX BehindY NextRockX NextRockY BehindRockX BehindRockY ShadowYMax NumSources ColumnSources TimeStepValue",
     "double": "WaveAngle Period OffShoreWvHt WaterLevel maxDomainDepth WDThreshold ShelfSlope ShorefaceSlope Depth Distance Yintercept DepthEffective ShadowStepDistance",
@@ -88,7 +86,6 @@ def make_state(seed):
 
 
 def cases():
-    # Numerical unit cases and a chained transport/elevation sequence.
     for seed in range(12):
         for ops in [
             [["DetermineAngles"]], [["DetermineSedTransport"]],
@@ -107,18 +104,15 @@ def cases():
             if ops[0][0] == "VolumeRecal" and seed == 0:
                 s["counter"] = 365
             yield s, ops
-        # Independent inflow/outflow classification at each shoreline cell.
         s = make_state(seed)
         s["FlowThroughCell"][:6] = list("?LCDR?")
         yield s, [["AdjustShore", i] for i in range(6)]
 
-    # Probe all incoming directions and different solid-neighbour positions.
     for dx, dy in [(1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1),(0,-1),(1,-1)]:
         for k in range(4):
             s = make_state(k)
             s["X"][:2], s["Y"][:2] = [4-dx, 4], [4-dy, 4]
             s["XRock"][:2], s["YRock"][:2] = [4-dx, 4], [4-dy, 4]
-            # Multiple occupied cells guarantee bounded tidal search.
             s["AboveWater"] = [[1 for _ in range(10)] for _ in range(10)]
             for px, py in [(4,5),(5,5),(5,4),(5,3)][:k]:
                 s["AboveWater"][px][py] = 0
@@ -126,7 +120,6 @@ def cases():
             yield s, [["FindNextCell",4,4,1], ["FindNextTideCell",4,4,1],
                       ["FindNextRockCell",4,4,1]]
 
-    # Straight and gently varying shoreline traces; enough padding for searches.
     for coast in [[3]*10, [3,3,3,4,4,4,3,3,3,3]]:
         for method in ["FindBeachCells", "FindTideBeachCells", "FindRockCells"]:
             s = make_state(0)

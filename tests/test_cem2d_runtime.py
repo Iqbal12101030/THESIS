@@ -1,4 +1,4 @@
-"""Python-only regression checks for CEM2D runtime."""
+"""test cem2d runtime"""
 from pathlib import Path
 import tempfile
 import unittest

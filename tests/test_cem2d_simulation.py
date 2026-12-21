@@ -1,4 +1,4 @@
-"""Python-only regression checks for CEM2D simulation."""
+"""test cem2d simulation"""
 import copy
 import math
 import os
@@ -34,7 +34,6 @@ def make_case(mode, tides, slr, duration, n_cycles, variant=0):
     s.drawIndex = 0
     m.configure_water_levels(s, low_tide=-0.1, high_water_height=0.2,
                              slr=0.01, slr_years=1)
-    # Short arrays exercise original water-level wrap behaviour.
     if tides:
         s.WLArray = [-0.1, 0.1]
     if slr:

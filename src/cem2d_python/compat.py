@@ -1,15 +1,10 @@
 # Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
-"""Archived compatibility functions and configuration I/O.
-
-These functions preserve the original inactive behavior; they are not
-additional coastal physics and are not used in the active timestep.
-"""
+"""compat"""
 from pathlib import Path
 import math
 import xml.etree.ElementTree as ET
 
 
-# These methods have empty executable bodies in the archived C# source.
 def age_cells(s): pass
 def init_conds(s): pass
 def init_normal(s): pass
@@ -29,7 +24,7 @@ def mass_count(s): return 0.0
 
 
 def read_config(path):
-    """Read the original Parameters XML, retaining all control values as text."""
+    """Read config"""
     root = ET.parse(path).getroot()
     if root.tag != "Parameters":
         raise ValueError("Expected CEM2D Parameters XML")
@@ -38,7 +33,7 @@ def read_config(path):
 
 
 def write_config(path, sections):
-    """Write the original hierarchical control-value format."""
+    """Write config"""
     root = ET.Element("Parameters")
     for name, controls in sections.items():
         section = ET.SubElement(root, name)
@@ -49,7 +44,7 @@ def write_config(path, sections):
 
 
 def color_hsv_to_rgb(hue, sat, val, previous=(0.0, 0.0, 0.0)):
-    """Color_HSVtoRGB, original lines 23228–23299 (degrees, no hue wrapping)."""
+    """Color hsv to rgb"""
     if sat == 0:
         return val, val, val
     sector_pos = hue / 60
@@ -63,11 +58,7 @@ def color_hsv_to_rgb(hue, sat, val, previous=(0.0, 0.0, 0.0)):
 
 
 def save_data(s, typeflag, tempcycle, inputheader, root="."):
-    """Legacy save_data output, including its unusual dimensions/order.
-
-    DEM.out for flags 1 and 2 intentionally contains blank data rows.
-    Do not use this format as an input to the numerical engine.
-    """
+    """Save data"""
     if not 1 <= typeflag < 4:
         return
     path = Path(root) / ("DEM_2.out" if typeflag == 3 and tempcycle / 1440 == 0

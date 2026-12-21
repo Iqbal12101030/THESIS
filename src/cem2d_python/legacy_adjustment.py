@@ -1,10 +1,10 @@
 # Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
-"""Inactive historical shoreline-adjustment variants, not part of the baseline."""
+"""legacy adjustment"""
 import math
 
 
 class _LegacyJump(Exception):
-    """Preserve the archived forward goto labels in AdjustShore_1234."""
+    """LegacyJump"""
     def __init__(self, label):
         self.label = label
 
@@ -29,7 +29,7 @@ def _negative_infinity(x):
 
 
 def adjust_shore_1234(st, i):
-    """Direct historical transcription of archived C# lines 13889–16680."""
+    """Adjust shore 1234"""
     if st.FlowThroughCell[_legacy_index(i)] == 'L':
         st.VolumeIn[_legacy_index(i)] = st.ActualVolumeAcross[_legacy_index(i)]
         st.VolumeOut[_legacy_index(i)] = st.ActualVolumeAcross[_legacy_index(i - 1)]
@@ -1674,7 +1674,7 @@ def adjust_shore_1234(st, i):
 
 
 def adjust_shore_part2(st, i):
-    """Direct historical transcription of archived C# lines 16681–17617."""
+    """Adjust shore part2"""
     if st.FlowThroughCell[_legacy_index(i)] == 'L':
         st.VolumeIn[_legacy_index(i)] = st.ActualVolumeAcross[_legacy_index(i)]
         st.VolumeOut[_legacy_index(i)] = st.ActualVolumeAcross[_legacy_index(i - 1)]
@@ -2022,7 +2022,7 @@ def adjust_shore_part2(st, i):
 
 
 def adjust_shore_reduce_pertcent1(st, i):
-    """Direct historical transcription of archived C# lines 17618–18239."""
+    """Adjust shore reduce pertcent1"""
     if st.FlowThroughCell[_legacy_index(i)] == 'L':
         st.VolumeIn[_legacy_index(i)] = st.ActualVolumeAcross[_legacy_index(i)]
         st.VolumeOut[_legacy_index(i)] = st.ActualVolumeAcross[_legacy_index(i - 1)]

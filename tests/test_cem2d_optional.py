@@ -1,4 +1,4 @@
-"""Python-only regression checks for CEM2D optional."""
+"""test cem2d optional"""
 import copy
 from pathlib import Path
 from types import SimpleNamespace

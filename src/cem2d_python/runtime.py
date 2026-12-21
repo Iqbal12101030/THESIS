@@ -1,10 +1,5 @@
 # Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
-"""Runtime compatibility separate from the scientific equations.
-
-CEM2D RandZeroToOne creates a fresh .NET Framework Random on each call.
-The original seed field is not passed to the constructor. The clock seeds
-must be recorded to reproduce the original random draws exactly.
-"""
+"""runtime"""
 from collections.abc import Iterable
 
 _INT_MAX = 2147483647
@@ -15,7 +10,7 @@ def _int32(value):
 
 
 def framework_draw(seed):
-    """First Random(seed).Next(0,1000), transformed as in RandZeroToOne."""
+    """Framework draw"""
     if not -2147483648 <= seed <= _INT_MAX or not isinstance(seed, int):
         raise ValueError("Expected signed 32-bit .NET seed")
     subtraction = _INT_MAX if seed == -2147483648 else abs(seed)
@@ -44,7 +39,7 @@ def framework_draw(seed):
 
 
 class SeedReplay:
-    """Inject the recorded seed of each original Random construction."""
+    """SeedReplay"""
     def __init__(self, seeds: Iterable[int]):
         self._seeds = iter(seeds)
         self.count = 0

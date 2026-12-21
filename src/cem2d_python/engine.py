@@ -1,17 +1,12 @@
 # Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
 # License: ../../references/cem2d-v1.1/LICENSE-GPL-3.0.txt
-"""Simulation scheduling, reporting, restart input and iteration counters."""
+"""engine"""
 import math
 from . import model
 
 
 def advance_wave_cycle(s, draw=model.rand_zero_to_one, report=None):
-    """Headless numerical portion of original CEMmain().
-
-    Return False on its shoreline-search early return or final step.
-    GUI events and application restart/exit are not reproduced. An optional
-    report(event, state) callback preserves output scheduling.
-    """
+    """Simulation timestep"""
     from pathlib import Path
     if report is not None and s.counter == 0:
         report("results", s)

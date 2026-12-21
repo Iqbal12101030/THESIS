@@ -1,5 +1,5 @@
 # Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
-"""Inactive optional scientific routines; do not enable in the baseline timestep."""
+"""optional"""
 import math
 from .model import PI, _grid_at, _raise_positive, rand_zero_to_one
 
@@ -61,7 +61,6 @@ def rock_calculations(s):
             s.CurrentPercentFine=s.PercentFineSlow
         else:
             raise ValueError("Original Rock Calculation dialog: unknown rock type")
-        # RemoveFines is empty in the original source.
 
 
 def _slope(angle):
@@ -165,7 +164,6 @@ def check_overwash(s,icheck):
         distance=_raise_positive((y-yin)*(y-yin)+(x-xin)*(x-xin),0.5)*s.CellWidth
         if xt>=0 and yt>=0 and wet[xt][yt]==1:
             all_beach=True
-        # AllBeach is an int array; C# char 'n' is numeric 110.
         if xt>=0 and yt>=0 and s.AllBeach[xt][yt]==ord("n") and all_beach:
             return
         if xt>=0 and yt>=0 and s.AllBeach[xt][yt]==0 and all_beach:

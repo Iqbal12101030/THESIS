@@ -1,4 +1,4 @@
-"""Fetch authoritative archive metadata and checksums; never invent test data."""
+"""fetch author data"""
 import hashlib
 import json
 from pathlib import Path
@@ -24,7 +24,6 @@ def main():
         (output/f"{record}.json").write_text(json.dumps(metadata,indent=2))
         for item in metadata["files"]:
             print(item["key"],item["size"],item["checksum"])
-            # Fetch only small files automatically; large archives need explicit selection.
             if item["size"]>25*1024*1024:
                 print("Not downloaded: exceeds 25 MiB automatic limit")
                 continue

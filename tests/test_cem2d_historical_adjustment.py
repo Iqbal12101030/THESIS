@@ -1,4 +1,4 @@
-"""Python-only regression checks for CEM2D historical adjustment."""
+"""test cem2d historical adjustment"""
 import copy
 from pathlib import Path
 from types import SimpleNamespace
@@ -41,7 +41,6 @@ def cases():
         for direction in (2,4,6,8):
             yield state(direction,24,"C",True),name
         yield state(1,8,"C",True,sink=True),name
-        # Trigger the oldest routine's actual forward jumps at a domain edge.
         yield state(5,8,"C",False,edge=True),name
 
 def run_python(state,name):

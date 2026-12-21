@@ -1,4 +1,4 @@
-"""Download the official selected model outputs archive, verify, and inventory it."""
+"""inspect author outputs"""
 import hashlib
 import json
 from pathlib import Path

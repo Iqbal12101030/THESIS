@@ -1,4 +1,4 @@
-"""Python-only regression checks for CEM2D wave transport."""
+"""test cem2d wave transport"""
 import math
 from pathlib import Path
 import sys

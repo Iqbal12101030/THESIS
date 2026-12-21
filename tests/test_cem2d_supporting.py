@@ -1,4 +1,4 @@
-"""Python-only regression checks for CEM2D supporting."""
+"""test cem2d supporting"""
 import importlib.util
 from pathlib import Path
 import shutil

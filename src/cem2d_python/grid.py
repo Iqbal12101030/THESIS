@@ -1,6 +1,6 @@
 # Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
 # License: ../../references/cem2d-v1.1/LICENSE-GPL-3.0.txt
-"""Supporting grid traversal and array maintenance; not the governing equations."""
+"""grid"""
 
 def _grid_at(grid, x, y):
     if x < 0 or y < 0:
@@ -15,7 +15,7 @@ def _clear_grid(grid):
 
 
 def zero_vars(s):
-    """Original ZeroVars, lines 22050–22075."""
+    """Zero vars"""
     for z in range(s.MaxBeachLength):
         for name in ("X", "Y", "XRock", "YRock", "XBehind", "YBehind",
                      "XRockBehind", "YRockBehind"):
@@ -28,7 +28,7 @@ def zero_vars(s):
 
 
 def find_beach_cells(s, x_start):
-    """Original FindBeachCells, lines 8497–9265."""
+    """Find beach cells"""
     ystart = s.ymax - 1
     while _grid_at(s.AboveWater, x_start, ystart) == 0:
         ystart -= 1
@@ -52,7 +52,7 @@ def find_beach_cells(s, x_start):
 
 
 def find_tide_beach_cells(s, x_start):
-    """Original FindTideBeachCells, lines 5139–5912."""
+    """Find tide beach cells"""
     for i in (0, 1):
         ystart = s.ymax - 1
         while _grid_at(s.AboveWater, x_start + i, ystart) == 0:
@@ -79,7 +79,7 @@ def find_tide_beach_cells(s, x_start):
 
 
 def find_rock_cells(s, x_start):
-    """Original FindRockCells, lines 9950–10567."""
+    """Find rock cells"""
     ystart = s.ymax - 1
     for i in (0, 1):
         while _grid_at(s.AllRock, x_start + i, ystart) == 0:
@@ -103,7 +103,7 @@ def find_rock_cells(s, x_start):
 
 
 def find_next_cell(s, x, y, z):
-    """Direct transcription of original lines 9266–9949; branch order preserved."""
+    """Find next cell"""
     if (s.Y[z - 1] == s.Y[z])  and  (s.X[z - 1] == s.X[z] - 1):
         if (_grid_at(s.AboveWater, x, y + 1)) == 1:
             s.NextX = x
@@ -409,7 +409,7 @@ def find_next_cell(s, x, y, z):
 
 
 def find_next_tide_cell(s, x, y, z):
-    """Direct transcription of original lines 7545–8496; branch order preserved."""
+    """Find next tide cell"""
     a = 1
     b = 1
     if (s.Y[z - a] == s.Y[z])  and  (s.X[z - a] == s.X[z] - a):
@@ -922,7 +922,7 @@ def find_next_tide_cell(s, x, y, z):
 
 
 def find_next_rock_cell(s, x, y, z):
-    """Direct transcription of original lines 10568–11098; branch order preserved."""
+    """Find next rock cell"""
     if (s.YRock[z - 1] == s.YRock[z])  and  (s.XRock[z - 1] == s.XRock[z] - 1):
         if _grid_at(s.PercentFullRock, x, y + 1) > 0.0:
             s.NextRockY = y + 1

@@ -1,9 +1,4 @@
-"""One-time exact regression against the pre-reorganization Python model.
-
-Run from the root with its baseline commit available in Git:
-    python tools/verify_model_reorganization.py
-No external compiler or data download required.
-"""
+"""verify model reorganization"""
 import copy
 import gzip
 import hashlib
