@@ -6,7 +6,7 @@ CEM2D's original output label (DEM_File_K.dat) is the value of the C# counter **
 
 The original output contains a **2*N-column periodic domain** (106 x 200 for the example) while the standard Python export contains the central **N columns** (53 x 200). The C# central window begins at N//2 in the padded domain. Both grids use CEM2D's internal model elevation datum, not validated topographic elevations. Do not imply GIS georeferencing has been corrected by cropping computational arrays.
 
-The historical C# RandZeroToOne() constructs a fresh System.Random() instance on each draw. The existing Windows executable's draw sequence was not captured. Deterministic seeding in Python makes Python repeatable, but **does not reproduce the historical C# random stream**. Strict numerical equality is not expected unless random events and all other runtime settings are matched.
+The historical C# `RandZeroToOne()` constructs a fresh legacy `System.Random()` instance on each draw, seeded from `Environment.TickCount`. The Python default now reproduces this source algorithm using a legacy .NET random port and Windows `GetTickCount()` (an approximate monotonic seed on non-Windows platforms). The already-executed Windows run's individual tick seeds were not captured. Its exact historical draw sequence cannot be reconstructed just from DEM outputs. Optional `--csharp-ticks` can replay a **recorded** seed for every original draw, without fabricating a random series.
 
 ## Procedure (Windows, from the repository root)
 
@@ -15,10 +15,10 @@ Retain the original model input DEM_Example.txt and the four **unchanged** DEM_F
 Run the Python reference benchmark using the **same input DEM file**:
 
 ```bat
-py -3 tools\run_reference_checkpoints.py "E:\THESIS\CEM2D_C#\INPUT_FILES\DEM_Example.txt" --height 0.6 --period 8 --angle 15 --counters 0,10,20,30 --seed 20261221 --output-dir "E:\THESIS\Verification\Python_aligned"
+py -3 tools\run_reference_checkpoints.py "E:\THESIS\CEM2D_C#\INPUT_FILES\DEM_Example.txt" --height 0.6 --period 8 --angle 15 --counters 0,10,20,30 --output-dir "E:\THESIS\Verification\Python_aligned"
 ```
 
-This exports Python_CSharp_0.asc, Python_CSharp_10.asc, Python_CSharp_20.asc, and Python_CSharp_30.asc, corresponding to **1, 11, 21 and 31** completed Python updates. It also writes checkpoint_manifest.json with wave inputs, source DEM SHA-256 and Python RNG seed.
+This exports Python_CSharp_0.asc, Python_CSharp_10.asc, Python_CSharp_20.asc, and Python_CSharp_30.asc, corresponding to **1, 11, 21 and 31** completed Python updates. It also writes `checkpoint_manifest.json` with wave inputs, source DEM SHA-256, and the random source. Without a recorded C# tick trace, a *new* run is not expected to reproduce the exact previous trajectory.
 
 Compare one pair, explicitly cropping the original periodic domain:
 
@@ -33,7 +33,7 @@ Repeat for counters 10, 20 and 30 (the original paths may differ if files were m
 1. Confirm phase alignment and the same DEM/wave forcing first.
 2. If counter 0 differs, inspect the stochastic transport sweep and shoreface initialization; do not modify coefficients to fit one trajectory.
 3. If each difference is localized at the shoreline and metrics vary with Python seed, report a stochastic reproducibility limitation rather than claiming a port defect.
-4. Any assertion of strict C#/Python equivalence needs a controlled common random sequence and aligned output events. The historical source-based differential tests and the uploaded Windows executable are not interchangeable evidence.
+4. An exact comparison of the **same C# run** requires its per-draw tick seed trace, identical input and aligned output events. Supply such a trace using `--csharp-ticks file.txt` only if actually recorded from C#. The historical source-based differential tests and the uploaded 2018 Windows executable are not interchangeable evidence.
 
 ## GUI status
 
