@@ -456,8 +456,10 @@ class CEM2DApp(ttk.Frame):
                 bx, by = xold + last*(bx-xold), yold + last*(by-yold)
             coords = (x0+(ax+0.5)*w/nx, y0+(top-ay-0.5)*h/(top-bottom),
                       x0+(bx+0.5)*w/nx, y0+(top-by-0.5)*h/(top-bottom))
-            c.create_line(*coords, fill="white", width=5)
-            c.create_line(*coords, fill=color, width=2.8)
+            # A single thin stroke avoids the misleading broad white halo
+            # produced by the former double-stroked contour segments.
+            c.create_line(*coords, fill=color, width=2.4,
+                          capstyle=tk.ROUND, joinstyle=tk.ROUND)
 
     def _axes(self, x0, y0, w, h, nx, bottom, top, cell):
         c = self.canvas
