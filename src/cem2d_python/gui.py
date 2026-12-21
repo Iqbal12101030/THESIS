@@ -254,7 +254,7 @@ class CEM2DApp(ttk.Frame):
                 self.running = False
                 self.status.set(f"Completed | {s.counter} steps")
             else:
-                self.status.set(f"Running | {s.counter}/{self.target_iteration} updates")
+                self.status.set(f"Running | {s.counter}/{self.target_iteration} steps")
                 self._tick_after_id = self.after(1, self.tick)
             self._update_progress()
             self.water_status.set(f"Water level {s.WaterLevel:.3f} m")
@@ -501,12 +501,12 @@ class CEM2DApp(ttk.Frame):
         if self.state is None:
             return
         path = filedialog.asksaveasfilename(
-            initialfile=f"Python_after_{self.state.counter:04d}_updates.asc",
+            initialfile=f"Coastline_after_{self.state.counter:04d}_steps.asc",
             defaultextension=".asc", filetypes=[("ASCII DEM","*.asc")])
         if path:
             try:
                 io.write_dem(path, self.state, self.header)
-                self.status.set(f"Saved CEM2D model-datum DEM after {self.state.counter} updates")
+                self.status.set(f"Saved CEM2D model-datum DEM after {self.state.counter} steps")
             except OSError as exc:
                 messagebox.showerror("Save failed", str(exc))
 
