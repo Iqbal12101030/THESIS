@@ -59,9 +59,15 @@ The Python baseline now ports the original C# `RandZeroToOne()` behavior using t
 
 The active CEM2D reference calculation has been compared with the archived original C# source. [Audit and B_01 diagnosis](docs/cem2d_source_audit.md) documents the original's unfinished legacy routines, explicitly supported Python forcing modes, and why the remaining first-checkpoint mismatch cannot be attributed to random sweep direction alone. The numerical sediment-transport equations are unchanged.
 
+## Desktop visualization and ArcGIS Pro 3.4 integration
+
+The [Python GUI](src/cem2d_python/gui.py) now provides a coastline-focused elevation map with separate blue bathymetry and brown land gradients, meaningful metre axes, red initial coastline overlay, current purple waterline and configurable zoom. It exposes **existing** wave, tide and SLR paths without adding unimplemented numerical options. Four lat/lon corner labels remain blank if authoritative projection data are unavailable. See the [desktop guide](desktop/README.md).
+
+The [ArcGIS Pro integration guide](docs/arcgis_thesis_integration.md) documents terrain/land-cover/OSM/hydrology inventory, required vertical datum and bathymetry checks, the 100 m model grid, observational validation, and Ding's **future** independently versioned research extension. A read-only [ArcGIS inventory QA helper](tools/arcgis_inventory_qa.py) can inspect local GIS metadata using ArcPy.
+
 ## Research status
 
-See the [thesis overview](docs/thesis_overview.md) and [methodology decisions](docs/methodology_decisions.md). Bangladesh-specific physics and field validation have not yet been established. Exact equivalence with the original Windows executable has not been established.
+See the [thesis overview](docs/thesis_overview.md) and [methodology decisions](docs/methodology_decisions.md). The original Windows executable's T_01 case has 16 fully matching C#–Python checkpoints over 151 updates (169,600 model-cell comparisons). **This is verified case-specific numerical equivalence, not a claim of universal original Windows GUI equivalence or observed Bangladesh coastal accuracy.** Bangladesh-specific physics, measured bathymetry and field validation have not yet been established.
 
 ## Source and license
 
