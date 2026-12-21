@@ -121,13 +121,13 @@ def geographic_corners(dem_path, header, bottom=0.0, top=None):
     Require a matching .prj/.wkt sidecar and pyproj for a trustworthy
     transformation to WGS84. No optional geolocation is invented.
     """
-    path = Path(dem_path)
-    wkt_path = next((p for p in (
-        path.with_suffix(".prj"), path.with_suffix(".PRJ"),
-        path.with_suffix(".wkt")) if p.is_file()), None)
-    if wkt_path is None:
-        return {}
     try:
+        path = Path(dem_path)
+        wkt_path = next((p for p in (
+            path.with_suffix(".prj"), path.with_suffix(".PRJ"),
+            path.with_suffix(".wkt")) if p.is_file()), None)
+        if wkt_path is None:
+            return {}
         from pyproj import CRS, Transformer
         source = CRS.from_wkt(wkt_path.read_text(encoding="utf-8-sig"))
         x0 = float(header["xllcorner"])
@@ -152,7 +152,8 @@ def geographic_corners(dem_path, header, bottom=0.0, top=None):
                 return {}
             corners[name] = (latitude, longitude)
         return corners
-    except (ImportError, OSError, ValueError, KeyError):
+    except Exception:
+        # Optional corrupted/incomplete CRS sidecars may never block the model.
         return {}
 
 
