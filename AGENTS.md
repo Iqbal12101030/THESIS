@@ -1,24 +1,11 @@
-# Research responsibilities and model-editing rules
+# BCEM — Development and scientific integrity
 
-This repository is organized for the researcher's study and scientific modification of CEM2D as a reference for BaCEM.
+BCEM is research software. Preserve the numerical baseline and make changes on reviewed branches.
 
-## Researcher (thesis author)
+- **Research decisions:** governing equations, physical assumptions, numerical schemes, calibration and validation require approval by the thesis researcher.
+- **Software changes:** interface, visualization, import/export, packaging and tests may be refined without altering scientific calculations.
+- **Protection:** do not silently change the original numerical equations, wave forcing, random-number behavior, model timestep, or data conventions.
+- **Verification:** add focused regression tests, run the full numerical and graphical suite, and document limitations before merging.
+- **Provenance:** retain original author notices, GPL-3.0 licensing, historical benchmarks and source records.
 
-- Physical mechanisms and process selection.
-- Governing equations and mathematical assumptions.
-- Numerical methodology and model structure.
-- Bangladesh-specific physical modifications and parameter decisions.
-
-The primary working and study file is `src/cem2d_python/model.py`. Its numbered groups contain the active scientific foundation. Study optional and historical processes only if relevant to the research.
-
-## Assistant (software implementation support)
-
-- Software integration and data handling.
-- Simulation execution.
-- Desktop/GUI development.
-- Visualization, reporting and numerical experiments.
-- Debugging, testing and reproducibility checks.
-
-Do not change scientific equations, physical assumptions or numerical schemes without the researcher's explicit approval. Distinguish verified baseline CEM2D behavior from any proposed BaCEM change. For code edits: think before coding, favor simplicity, make surgical changes and define measurable verification checks. Preserve numerical behavior during structural refactoring. Report limitations and failed checks rather than silently changing the physics. Keep implementation details outside the primary study file where possible.
-
-These instructions record the agreed division of work for future repository work; they do not imply any autonomous or background work.
+The upstream reference engine is not yet a newly validated coastal model. Do not confuse visualization improvements with scientific validation.
