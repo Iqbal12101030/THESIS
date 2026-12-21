@@ -1,12 +1,16 @@
 # CEM2D Python reference port, GPL v3; see references/cem2d-v1.1.
 """Input/output for the archived 100 m CEM2D numerical reference."""
 import math
+import gzip
 from pathlib import Path
 
 
 def read_dem(path):
     """Read a complete ESRI ASCII grid into the CEM2D x-major, south-up domain."""
-    with Path(path).open(encoding="utf-8-sig") as file:
+    source = Path(path)
+    # The repository's bundled reference grid is distributed as .txt.gz.
+    opener = gzip.open if source.suffix.lower() == ".gz" else open
+    with opener(source, "rt", encoding="utf-8-sig") as file:
         header = dict(line.lower().split() for line in (file.readline() for _ in range(6)))
         nx, ny = int(header["ncols"]), int(header["nrows"])
         if nx <= 0 or ny <= 0:
