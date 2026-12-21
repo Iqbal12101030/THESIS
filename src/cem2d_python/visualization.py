@@ -92,6 +92,62 @@ def contour_segments(elevation, level=0.0):
     return result
 
 
+def sea_connected_waterline(elevation, level=0.0):
+    """Contour only water connected to the offshore cross-shore boundary.
+
+    A generic elevation isoline also encloses isolated inland depressions.
+    Those are not part of the marine waterline. This display-only function
+    identifies submerged cells connected by an edge (4-neighbour topology)
+    to the seaward y-boundary, then contours that connected region.
+    The seaward edge is inferred only when one cross-shore edge has more
+    submerged cells; equally wet edges are both retained. The original
+    elevations and CEM2D state are never modified.
+    """
+    from collections import deque
+
+    nx = len(elevation)
+    if nx < 2:
+        return []
+    ny = len(elevation[0])
+    if ny < 2 or any(len(col) != ny for col in elevation):
+        raise ValueError("DEM must be a rectangular grid of at least 2x2")
+    wet = [[value < level for value in col] for col in elevation]
+    south = sum(wet[x][0] for x in range(nx))
+    north = sum(wet[x][ny - 1] for x in range(nx))
+    if north == 0 and south == 0:
+        return []
+    edges = []
+    if south >= north and south:
+        edges.append(0)
+    if north >= south and north:
+        edges.append(ny - 1)
+
+    connected = [[False] * ny for _ in range(nx)]
+    queue = deque()
+    for y in edges:
+        for x in range(nx):
+            if wet[x][y] and not connected[x][y]:
+                connected[x][y] = True
+                queue.append((x, y))
+    while queue:
+        x, y = queue.popleft()
+        for xx, yy in ((x - 1, y), (x + 1, y),
+                       (x, y - 1), (x, y + 1)):
+            if (0 <= xx < nx and 0 <= yy < ny and wet[xx][yy]
+                    and not connected[xx][yy]):
+                connected[xx][yy] = True
+                queue.append((xx, yy))
+
+    # Replace isolated, non-marine wet vertices with dry values only in this
+    # temporary contour field. This leaves the actual DEM/coloring untouched.
+    display_field = [
+        [value if not wet[x][y] or connected[x][y] else level + 1.0
+         for y, value in enumerate(column)]
+        for x, column in enumerate(elevation)
+    ]
+    return contour_segments(display_field, level)
+
+
 def shoreline_window(ny, *segment_sets, focus=True):
     """Display viewport in cross-shore cell-edge units [0,ny]."""
     if not focus:
