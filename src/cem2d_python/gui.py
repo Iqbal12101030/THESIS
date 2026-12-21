@@ -433,7 +433,7 @@ class CEM2DApp(ttk.Frame):
                     cached_rows[src_y] = b"".join(
                         colors[x] for x in source_x)
                 pixels.extend(cached_rows[src_y])
-            ppm = f"P6\\n{w} {h}\\n255\\n".encode("ascii") + pixels
+            ppm = f"P6\n{w} {h}\n255\n".encode("ascii") + pixels
             self.image = tk.PhotoImage(data=ppm, format="PPM")
             self.canvas.create_image(x0, y0, image=self.image, anchor="nw")
 
