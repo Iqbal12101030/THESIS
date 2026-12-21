@@ -457,7 +457,7 @@ class CEM2DApp(ttk.Frame):
                                            current, focus=self.focus.get())
         bottom, top = int(bottom), int(top)
         x0,y0 = 95,58
-        pw = w-x0-(150 if self.show_colorbar.get() else 23)
+        pw = w-x0-(195 if self.show_colorbar.get() else 23)
         ph = h-y0-92
         c.create_text(x0+pw/2, 27,
             text=f"Coastal terrain  |  {s.counter:,} simulation steps",
@@ -470,7 +470,7 @@ class CEM2DApp(ttk.Frame):
         self._axes(x0,y0,pw,ph,s.xmax,bottom,top,s.CellWidth)
         self._corners(x0,y0,pw,ph,bottom,top)
         if self.show_colorbar.get():
-            self._colorbar(x0+pw+22,y0,ph,z,bottom,top)
+            self._colorbar(x0+pw+20,y0,ph,z,bottom,top)
         cursor_x = x0
         for visible, color, label in (
             (self.show_initial.get(), "#ed122e", "Initial coastline (z=0)"),
