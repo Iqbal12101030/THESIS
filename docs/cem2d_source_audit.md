@@ -36,7 +36,7 @@ The C# startup `metaFile.out` is not proof of manual waves actually used during 
 
 ## Binary/source provenance limitation
 
-The user's 2018 QuickStart Windows executable has SHA-256 `572c8c3257d3d6058bdc43bd81c092b014f51eb9f02a9f6be9c6ff3468c6d52e` and its ClickOnce manifest requests CLR `4.0.30319.0`. The archived C# source in Git history is a separate provenance item and has not been demonstrated to be the **exact** source snapshot used to compile that binary. Executable strings include both `DEM_File_` and `TElevationDomain_File_` path prefixes, whereas the archived source's visible saving routine uses `TElevationDomain_File_`. These facts **do not establish** equality of the two revisions. Numeric-output parity with the executable remains a separate empirical requirement.
+The user's 2018 QuickStart Windows executable has SHA-256 `572c8c3257d3d6058bdc43bd81c092b014f51eb9f02a9f6be9c6ff3468c6d52e` and its ClickOnce manifest requests CLR `4.0.30319.0`. The archived C# source in Git history is a separate provenance item and has not been demonstrated to be the **exact** source snapshot used to compile that binary. Executable strings include both `DEM_File_` and `TElevationDomain_File_` path prefixes, whereas the archived source's visible saving routine uses `TElevationDomain_File_`. The literal `DEM_File_` output name appears in the executable's embedded strings but **does not occur anywhere** in the 24,560-line uploaded 2019 C# source. The 2018 Windows binary must therefore **not** be assumed to originate from the provided source snapshot. For perfect binary equivalence, reconstruct or obtain the compiled source revision, then test that exact revision rather than altering transport equations to fit one stochastic run.
 
 ## Source-audit tests
 
@@ -73,3 +73,13 @@ py -3 -m src.cem2d_python "E:\THESIS\CEM2D_C#\INPUT_FILES\DEM_Example.txt" --ste
 Other CLI forcing controls: `--stochastic --asym 0.5 --high-angle-fraction 0.5`, `--low-tide -0.1 --tidal-range 0.2`, and `--slr 0.1 --slr-years 1 [--step-slr]`. These options use existing reference model methods; they do not imply field validation.
 
 **Do not claim a complete independent Bangladesh model or reproduction of every original C# GUI and historical method.** This remains a CEM2D reference implementation.
+
+## Continuous T_01 checkpoint verification (sea-level-rise enabled)
+
+To compare the user's original `DEM_File_0.dat` through `DEM_File_150.dat` with the correct 1-through-151-update Python checkpoints, run one continuous Python simulation with **the original T_01 wave and SLR parameters**, without adding an invented seed:
+
+```bat
+py -3 tools\run_reference_checkpoints.py "E:\THESIS\CEM2D_C#\INPUT_FILES\DEM_Example.txt" --output-dir "E:\THESIS\Verification\Python_T_01_checkpoints" --height 0.9 --period 7.3 --angle 45 --slr 2 --slr-years 100 --counters 0,10,20,30,40,50,60,70,80,90,100,110,120,130,140,150 --wave-log "E:\THESIS\Verification\Python_T_01_waves_checkpoints.csv"
+```
+
+The checkpoint runner now accepts the same `--low-tide`, `--tidal-range`, `--slr`, `--slr-years` and `--step-slr` controls as the normal headless CLI. It writes a checkpoint manifest with forcing metadata and optional applied-wave CSV. The standalone GUI still does **not** offer the same forcing controls. Matching settings and timestep labels do **not** reconstruct the original C# random tick seeds or prove the executable and archived source are identical.
