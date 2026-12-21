@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.cem2d_python import io, model
+from src.cem2d_python.runtime import SeedReplay
 
 
 def parse_counters(text):
@@ -35,7 +36,11 @@ def main(argv=None):
                         help="C# output labels; e.g. 0,10,20,30 (default)")
     parser.add_argument("--seed", type=int, default=None,
                         help="Optional Python-only test seed; omit to use the original C# draw routine")
+    parser.add_argument("--csharp-ticks",
+                        help="Recorded tick seed for EACH original C# RandZeroToOne() invocation")
     args = parser.parse_args(argv)
+    if args.csharp_ticks and args.seed is not None:
+        parser.error("--seed and --csharp-ticks cannot be combined")
     if not all(math.isfinite(v) for v in (args.height, args.period, args.angle)):
         parser.error("Wave inputs must be finite")
     if args.height <= 0 or args.period <= 0:
@@ -53,7 +58,17 @@ def main(argv=None):
         state.manual_period = args.period
         state.manual_angle = args.angle
         state.StopAfter = max(args.counters)
-        if args.seed is None:
+        if args.csharp_ticks:
+            seeds = [int(v) for v in Path(args.csharp_ticks).read_text().replace(",", " ").split()]
+            if not seeds:
+                raise ValueError("C# tick seed log is empty")
+            replay = SeedReplay(seeds)
+            def draw():
+                try:
+                    return replay()
+                except StopIteration as exc:
+                    raise ValueError("Recorded C# tick seeds exhausted") from exc
+        elif args.seed is None:
             # Original C# RandZeroToOne: a NEW legacy System.Random each call.
             draw = model.rand_zero_to_one
         else:
@@ -83,16 +98,20 @@ def main(argv=None):
             "period_s": args.period,
             "angle_deg": args.angle,
             "python_random_seed": args.seed,
-            "original_csharp_random_stream_matched": False,
-            "rng_mode": "original_legacy_dotnet_clock" if args.seed is None else "python_testing_seed",
-            "explanation": "C# DEM_File_K is emitted after K+1 updates; seed controls Python only.",
+            "original_csharp_random_stream_matched": bool(args.csharp_ticks),
+            "rng_mode": ("recorded_dotnet_tick_replay" if args.csharp_ticks else
+                         "original_legacy_dotnet_clock" if args.seed is None else "python_testing_seed"),
+            "seed_trace": args.csharp_ticks,
+            "explanation": ("C# DEM_File_K is emitted after K+1 updates. "
+                            "Exact stochastic replay requires the original seed trace."),
             "snapshots": snapshots,
         }
         (out_dir / "checkpoint_manifest.json").write_text(
             json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     except (ValueError, OSError, IndexError, OverflowError, RuntimeError) as exc:
         parser.exit(1, f"Benchmark failed: {exc}\n")
-    print(f"Finished {state.counter} Python updates. C# checkpoints aligned by update count, NOT random stream.")
+    print(f"Finished {state.counter} Python updates. C# checkpoint counts aligned; "
+          f"original RNG trace {'supplied' if args.csharp_ticks else 'not supplied'}.")
     return 0
 
 
