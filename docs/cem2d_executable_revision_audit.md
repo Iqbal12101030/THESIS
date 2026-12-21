@@ -41,3 +41,18 @@ py -3 tools\run_reference_checkpoints.py "E:\THESIS\CEM2D_C#\INPUT_FILES\DEM_Exa
 ## Status and remaining requirements
 
 This is a **partial version-specific numerical adaptation**, **not** certification of full code, GUI, or output parity. The remaining work includes complete routine-by-routine numerical and UI audit, original binary file output compatibility, controlled C#-Python shared random-seed tests, and repeated full-domain DEM comparisons. The legacy Windows program's historical clock seeds cannot be reconstructed merely from past DEM outputs. Do not tune parameters to match a single stochastic simulation.
+
+## Quantitative original-executable first-step benchmark
+
+The original C# T_01 experiment used the supplied `DEM_Example.txt` 53-by-200 100-m DEM, manual wave height 0.9 m, period 7.3 s, angle 45 degrees, and constant 2 m sea-level rise over 100 years. The C# output `OUTPUT_FILES/DEM_File_0.dat` was written **after update 1**, with 106 columns from the padded domain. Cropping to the central 53 columns gives the directly comparable domain.
+
+`tests/fixtures/t01_executable_csharp_first_checkpoint.csv` contains **45 measured, changed shoreline cells** from that original executable, not values fabricated in Python. `tests/test_cem2d_executable_t01.py` executes the same first step with fixed forward sweep direction for both versions and measures the 45-cell errors against the original C# output.
+
+On the 21 December 2026 GitHub Actions run, the results were:
+
+| Profile | RMSE, 45 measured cells | Maximum absolute error |
+|---|---:|---:|
+| Old archive-derived Python | 0.002388530849747385 | 0.0039635761972931505 |
+| Executable-derived Python | **2.6717003512243043e-11** | **4.6838977141305804e-11** |
+
+This demonstrates essentially double-precision agreement **for the measured first-step cells** and confirms the revised wave-breaking coefficient is not arbitrary. It does **not** imply the original C# random sweep draws for later timesteps are known, full 151-update identity, or graphical interface equivalence.
