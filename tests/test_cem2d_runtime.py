@@ -2,6 +2,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from test_cem2d_core import m
 from cem2d_python import runtime, compat
 
@@ -15,6 +16,24 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual([replay() for _ in seeds],draws)
         self.assertEqual(replay.count,len(seeds))
         with self.assertRaises(StopIteration): replay()
+
+    def test_original_csharp_random_uses_dotnet_legacy_seed_per_draw(self):
+        # C# RandZeroToOne() creates NEW Random(), seeded by Environment.TickCount.
+        # An identical tick must yield an identical draw, unlike an advancing PRNG.
+        for tick in (0, 1, -1, 42, -2147483648, 2147483647):
+            with self.subTest(tick=tick):
+                with patch.object(runtime, "csharp_tick_count", return_value=tick):
+                    self.assertEqual(m.rand_zero_to_one(), runtime.framework_draw(tick))
+                    self.assertEqual(m.rand_zero_to_one(), runtime.framework_draw(tick))
+
+    def test_original_random_does_not_call_python_randrange(self):
+        with patch.object(runtime, "csharp_tick_count", return_value=20261221):
+            with patch("random.randrange", side_effect=AssertionError("Not C# Random")):
+                self.assertEqual(m.rand_zero_to_one(), runtime.framework_draw(20261221))
+
+    def test_dotnet_clock_seed_wrap_semantics(self):
+        self.assertEqual(runtime._int32(4294967295), -1)
+        self.assertEqual(runtime._int32(2147483648), -2147483648)
 
     def test_config_round_trip(self):
         data={"DigitalElevationModel":{"DEMTick":"true","DEMTextBox":"DEM_Example.txt"},
