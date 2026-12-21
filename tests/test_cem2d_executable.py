@@ -21,7 +21,7 @@ class CompiledExecutableSourceTests(unittest.TestCase):
     def test_binary_legacy_dotnet_random_is_on_101_value_grid(self):
         samples = [runtime.framework_draw_executable(seed) for seed in range(100)]
         self.assertTrue(all(0 <= v <= 1 for v in samples))
-        self.assertTrue(all(round(value * 100) == value * 100 for value in samples))
+        self.assertTrue(all(abs(value * 100 - round(value * 100)) < 1e-10 for value in samples))
         self.assertGreater(len(set(samples)), 10)
         self.assertTrue(any(runtime.framework_draw_executable(s) !=
                             runtime.framework_draw(s) for s in range(20)))
