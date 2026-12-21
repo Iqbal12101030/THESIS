@@ -5,6 +5,7 @@ import random
 from pathlib import Path
 
 from . import io, model
+from .runtime import SeedReplay
 
 
 def main(argv=None):
@@ -26,13 +27,17 @@ def main(argv=None):
     parser.add_argument("--slr-years", type=int, default=1)
     parser.add_argument("--step-slr", action="store_true", help="Apply SLR as yearly steps")
     parser.add_argument("--seed", type=int,
-                        help="Reproducible Python random sequence (not C# RNG equivalence)")
+                        help="Python-only testing seed; omitted by default to preserve original C# draws")
+    parser.add_argument("--csharp-ticks",
+                        help="Recorded signed .NET Environment.TickCount seed for EVERY C# Random() call")
     parser.add_argument("--wave-log", help="Save executed forcing as counter,angle_deg,period_s,height_m")
     parser.add_argument("--output", required=True, help="Output ASCII DEM in CEM2D model datum")
     args = parser.parse_args(argv)
 
     if args.steps < 1:
         parser.error("--steps must be positive")
+    if args.seed is not None and args.csharp_ticks:
+        parser.error("--seed and --csharp-ticks are mutually exclusive")
     if args.wave_file:
         if args.stochastic or any(v is not None for v in (args.height, args.period, args.angle)):
             parser.error("--wave-file cannot be combined with manual or stochastic wave inputs")
@@ -87,9 +92,23 @@ def main(argv=None):
             slr=args.slr if s.DoSLR else 0.0,
             slr_years=args.slr_years, step_slr=args.step_slr)
     model.load_dem(s, dem)
-    if args.seed is None:
+    if args.csharp_ticks:
+        try:
+            seeds = [int(v) for v in Path(args.csharp_ticks).read_text().replace(",", " ").split()]
+            if not seeds:
+                raise ValueError("C# seed log is empty")
+            replay = SeedReplay(seeds)
+            def draw():
+                try:
+                    return replay()
+                except StopIteration as exc:
+                    raise ValueError("Recorded C# tick seeds exhausted during simulation") from exc
+        except (OSError, ValueError) as exc:
+            parser.error(f"Invalid --csharp-ticks input: {exc}")
+    elif args.seed is None:
         draw = model.rand_zero_to_one
     else:
+        # Opt-in testing mode only: Python's RNG does not reproduce .NET seeds.
         rng = random.Random(args.seed)
         draw = lambda: rng.randrange(1, 1001) / 1000.0
 
