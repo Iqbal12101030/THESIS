@@ -33,6 +33,7 @@ gui.messagebox.showerror = lambda title, msg: (_ for _ in ()).throw(
     AssertionError(title + ": " + str(msg)))
 gui.filedialog.asksaveasfilename = lambda **kwargs: sys.argv[2]
 root = tk.Tk()
+root.geometry('1200x760')
 app = gui.CEM2DApp(root)
 root.update()
 app.dem_path.set(sys.argv[1])
@@ -41,6 +42,19 @@ root.update()
 assert app.state.counter == 0
 assert app.state.reference_version == "executable"
 assert app.initial_coast
+# The map must be drawn, not merely present as a widget.
+app.draw()
+assert app.canvas.winfo_width() >= 500, app.canvas.winfo_width()
+assert app.canvas.winfo_height() >= 260, app.canvas.winfo_height()
+assert app.plot is not None, "DEM loaded but map was not drawn"
+assert app.plot[2] >= 250 and app.plot[3] >= 200, app.plot
+assert len(app.canvas.find_all()) > 20, "Map canvas contains no plotted content"
+# Test the compact size where the previous stacked layout failed.
+root.geometry('980x580')
+root.update()
+app.draw()
+assert app.plot is not None, "Map disappeared at the compact window size"
+assert app.plot[2] >= 150 and app.plot[3] >= 150, app.plot
 assert not visualization.geographic_corners(app.dem_path.get(), app.header)
 app.steps.set("3")
 app.height.set("0.9")
