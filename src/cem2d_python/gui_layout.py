@@ -31,14 +31,16 @@ def build(app):
     actions.pack(fill="x", pady=(0, 8))
     actions.columnconfigure(0, weight=1)
     actions.columnconfigure(1, weight=1)
-    ttk.Button(actions, text="Load DEM", command=app.load).grid(
+    app.load_button = ttk.Button(actions, text="Load DEM", command=app.load)
+    app.load_button.grid(
         row=0, column=0, sticky="ew", padx=(0, 5), pady=(0, 5))
-    ttk.Button(actions, text="Run", command=app.run, style="Accent.TButton").grid(
-        row=0, column=1, sticky="ew", pady=(0, 5))
+    app.run_button = ttk.Button(actions, text="Run", command=app.run,
+                                style="Accent.TButton")
+    app.run_button.grid(row=0, column=1, sticky="ew", pady=(0, 5))
     ttk.Button(actions, text="Pause", command=app.pause).grid(
         row=1, column=0, sticky="ew", padx=(0, 5))
-    ttk.Button(actions, text="Save DEM", command=app.save).grid(
-        row=1, column=1, sticky="ew")
+    app.save_button = ttk.Button(actions, text="Save DEM", command=app.save)
+    app.save_button.grid(row=1, column=1, sticky="ew")
     app.progress = ttk.Progressbar(sidebar, maximum=100)
     app.progress.pack(fill="x", pady=(0, 3))
     app.progress_label = tk.StringVar(value="Not started")
@@ -116,10 +118,11 @@ def build(app):
               style="Field.TLabel").grid(row=0, column=0, columnspan=2, sticky="w")
     ttk.Entry(terrain, textvariable=app.dem_path).grid(
         row=1, column=0, columnspan=2, sticky="ew", pady=(4, 3))
-    ttk.Button(terrain, text="Example DEM", command=app.load_example).grid(
-        row=2, column=0, sticky="w", pady=(0, 6))
-    ttk.Button(terrain, text="Browse...", command=app.browse).grid(
-        row=2, column=1, sticky="e", pady=(0, 6))
+    app.example_button = ttk.Button(terrain, text="Example DEM",
+                                    command=app.load_example)
+    app.example_button.grid(row=2, column=0, sticky="w", pady=(0, 6))
+    app.browse_button = ttk.Button(terrain, text="Browse...", command=app.browse)
+    app.browse_button.grid(row=2, column=1, sticky="e", pady=(0, 6))
     ttk.Label(terrain, text="Numerical reference", style="Field.TLabel").grid(
         row=3, column=0, columnspan=2, sticky="w")
     ttk.Combobox(terrain, textvariable=app.profile, state="readonly",
@@ -161,7 +164,7 @@ def build(app):
     display = group("Map layers")
     for row, (label, variable) in enumerate((
         ("Initial coastline", app.show_initial),
-        ("Current waterline", app.show_current),
+        ("Sea-connected waterline", app.show_current),
         ("Focus on coast", app.focus),
         ("Elevation color scales", app.show_colorbar))):
         option(display, row, label, variable, app.draw)
