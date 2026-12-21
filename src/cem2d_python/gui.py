@@ -60,6 +60,14 @@ class CEM2DApp(ttk.Frame):
         style.configure("Accent.TButton", background="#16698e", foreground="white",
                         padding=(13, 7))
         style.map("Accent.TButton", background=[("active", "#105071")])
+        style.configure("Coastal.Vertical.TScrollbar",
+                        background="#7093ad", troughcolor="#e7eff5",
+                        bordercolor="#e7eff5", lightcolor="#7093ad",
+                        darkcolor="#7093ad", arrowcolor="#ffffff",
+                        relief="flat", width=16)
+        style.map("Coastal.Vertical.TScrollbar",
+                  background=[("active", "#3b7697"), ("pressed", "#245b7b")],
+                  arrowcolor=[("active", "#ffffff")])
         self._controls()
         self.canvas.bind("<Configure>", self._queue_draw)
         self.canvas.bind("<Motion>", self._hover)
@@ -83,7 +91,7 @@ class CEM2DApp(ttk.Frame):
         n = self.state.counter
         total = max(1, self.target_iteration)
         self.progress["value"] = min(100, 100.0 * n / total)
-        self.progress_label.set(f"{n:,} / {total:,} updates")
+        self.progress_label.set(f"{n:,} / {total:,} steps")
 
     def browse(self):
         path = filedialog.askopenfilename(filetypes=[
@@ -121,7 +129,7 @@ class CEM2DApp(ttk.Frame):
     def _count(self):
         steps = int(self.steps.get())
         if steps < 1:
-            raise ValueError("Updates must be a positive integer")
+            raise ValueError("Simulation steps must be a positive integer")
         return steps
 
     def _water(self):
@@ -224,7 +232,7 @@ class CEM2DApp(ttk.Frame):
                 s.StopAfter = s.counter + count - 1
             self.target_iteration = s.counter + count
             self.running = True
-            self.status.set(f"Running | {s.counter}/{self.target_iteration} updates")
+            self.status.set(f"Running | {s.counter}/{self.target_iteration} steps")
             self._tick_after_id = self.after(1, self.tick)
         except (ValueError, OSError, IndexError) as exc:
             messagebox.showerror("Invalid settings", str(exc))
@@ -241,10 +249,10 @@ class CEM2DApp(ttk.Frame):
             proceed = model.advance_wave_cycle(s, draw=draw)
             if s.counter == old or not proceed and s.counter < self.target_iteration:
                 self.running = False
-                self.status.set(f"Stopped early | {s.counter} updates")
+                self.status.set(f"Stopped early | {s.counter} steps")
             elif s.counter >= self.target_iteration:
                 self.running = False
-                self.status.set(f"Completed | {s.counter} updates")
+                self.status.set(f"Completed | {s.counter} steps")
             else:
                 self.status.set(f"Running | {s.counter}/{self.target_iteration} updates")
                 self._tick_after_id = self.after(1, self.tick)
@@ -254,7 +262,7 @@ class CEM2DApp(ttk.Frame):
                 self.draw()
         except (ValueError, OSError, IndexError, OverflowError) as exc:
             self.running = False
-            self.status.set(f"Error at update {s.counter}")
+            self.status.set(f"Error at step {s.counter}")
             messagebox.showerror("Simulation stopped", str(exc))
 
     def pause(self):
@@ -262,7 +270,7 @@ class CEM2DApp(ttk.Frame):
             self.after_cancel(self._tick_after_id)
             self._tick_after_id = None
         if self.running and self.state is not None:
-            self.status.set(f"Paused | {self.state.counter} updates")
+            self.status.set(f"Paused | {self.state.counter} steps")
         self.running = False
 
     def _queue_draw(self, event=None):
@@ -348,25 +356,70 @@ class CEM2DApp(ttk.Frame):
         c.create_text(x0-71, y0+h/2, text="Cross-shore distance (m)",
                       angle=90, font=("Segoe UI", 11, "bold"))
 
-    def _colorbar(self, x0, y0, height):
+    def _colorbar(self, x0, y0, height, elevation, bottom, top):
+        """Place the bathymetry and land scales beside their actual map regions.
+
+        Classify cells using the fixed DEM datum, independently of wave height
+        and instantaneous water level. The category appearing higher on the
+        map gets the higher legend; reversed coastal orientations are handled.
+        """
         c = self.canvas
         low, high = self.palette
-        n = max(45, (height-95)//2)
-        c.create_text(x0, y0-26, text="Elevation (m)",
-                      anchor="w", font=("Segoe UI", 10, "bold"))
-        for title, begin, end, offset in (
-            ("LAND  z ≥ 0", high, 0.0, 0),
-            ("SEA  z < 0", -1e-9, low, n + 48)):
-            y = y0 + offset
-            c.create_text(x0, y-8, anchor="sw", text=title,
-                          font=("Segoe UI", 9, "bold"))
-            for i in range(n):
-                v = begin + (end-begin)*i/max(1,n-1)
-                c.create_rectangle(x0, y+i, x0+23, y+i+2, outline="",
-                    fill=viz.color_for_elevation(v, low, high))
-            c.create_rectangle(x0, y, x0+23, y+n, outline="#58677c")
-            c.create_text(x0+30, y, text=f"{begin:.2f}", anchor="w")
-            c.create_text(x0+30, y+n, text=f"{end:.2f}", anchor="w")
+        seabed_sum = land_sum = 0.0
+        seabed_count = land_count = 0
+        for column in elevation:
+            for y in range(bottom, top):
+                if column[y] < 0:
+                    seabed_sum += y
+                    seabed_count += 1
+                else:
+                    land_sum += y
+                    land_count += 1
+        regions = []
+        if seabed_count:
+            regions.append(("seabed", seabed_sum / seabed_count))
+        if land_count:
+            regions.append(("land", land_sum / land_count))
+        # Larger grid-row indices appear at the top of this south-up DEM view.
+        regions.sort(key=lambda item: -item[1])
+        n = min(150, max(48, int((height - 80) / 2)))
+        for index, (kind, _) in enumerate(regions):
+            if len(regions) == 1:
+                y = y0 + (height - n) / 2
+            elif index == 0:
+                y = y0 + 26
+            else:
+                y = y0 + height - n - 11
+            if kind == "seabed":
+                title = "Seabed elevation (m)"
+                start, end = (low, 0.0) if index == 0 else (0.0, low)
+            else:
+                title = "Land elevation (m)"
+                start, end = (high, 0.0) if index == 0 else (0.0, high)
+            tag = "legend-" + kind
+            c.create_text(x0, y - 9, text=title, anchor="sw",
+                          fill="#29445b", font=("Segoe UI", 9, "bold"),
+                          tags=(tag,))
+            for pixel in range(n):
+                fraction = pixel / max(1, n - 1)
+                value = start + (end - start) * fraction
+                # z=0 is land in the renderer; keep the seabed swatch blue.
+                if kind == "seabed":
+                    value = min(-1e-12, value)
+                else:
+                    value = max(0.0, value)
+                c.create_rectangle(x0, y + pixel, x0 + 16, y + pixel + 2,
+                                   outline="",
+                                   fill=viz.color_for_elevation(value, low, high),
+                                   tags=(tag,))
+            c.create_rectangle(x0, y, x0 + 16, y + n, outline="#71869b",
+                               tags=(tag,))
+            c.create_text(x0 + 23, y + 1, text=f"{start:,.1f}",
+                          anchor="w", fill="#3a5165",
+                          font=("Segoe UI", 9), tags=(tag,))
+            c.create_text(x0 + 23, y + n - 1, text=f"{end:,.1f}",
+                          anchor="w", fill="#3a5165",
+                          font=("Segoe UI", 9), tags=(tag,))
 
     def _corners(self, x0, y0, w, h, bottom, top):
         coords = viz.geographic_corners(self.dem_path.get(), self.header,
@@ -392,7 +445,7 @@ class CEM2DApp(ttk.Frame):
         w,h = c.winfo_width(), c.winfo_height()
         if self.state is None:
             c.create_text(max(w/2, 260), max(h/2, 175),
-                text="Load a 100 m ASCII DEM to display elevation and shoreline",
+                text="Load a 100 m ASCII DEM to view the coast",
                 fill="#4e637b", font=("Segoe UI", 12))
             return
         if w < 450 or h < 260:
@@ -407,7 +460,7 @@ class CEM2DApp(ttk.Frame):
         pw = w-x0-(150 if self.show_colorbar.get() else 23)
         ph = h-y0-92
         c.create_text(x0+pw/2, 27,
-            text=f"Elevation and shoreline  |  {s.counter:,} updates",
+            text=f"Coastal terrain  |  {s.counter:,} simulation steps",
             fill="#233750", font=("Segoe UI", 14, "bold"))
         self._raster(x0,y0,pw,ph,z,bottom,top)
         if self.show_initial.get():
@@ -417,7 +470,7 @@ class CEM2DApp(ttk.Frame):
         self._axes(x0,y0,pw,ph,s.xmax,bottom,top,s.CellWidth)
         self._corners(x0,y0,pw,ph,bottom,top)
         if self.show_colorbar.get():
-            self._colorbar(x0+pw+22,y0,ph)
+            self._colorbar(x0+pw+22,y0,ph,z,bottom,top)
         cursor_x = x0
         for visible, color, label in (
             (self.show_initial.get(), "#ed122e", "Initial coastline (z=0)"),
