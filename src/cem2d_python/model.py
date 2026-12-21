@@ -169,11 +169,11 @@ def configure_water_levels(s, low_tide=0.0, high_water_height=0.0,
                 s.SLRArray[x] = value
 
 
-# Random wave sampling
+# Original C# random draw (new System.Random each call, not Python's RNG).
 def rand_zero_to_one():
-    """Random wave sampling"""
-    import random
-    return random.randrange(1, 1001)/1000.0
+    """Equivalent to the archived C# RandZeroToOne() under legacy .NET seeds."""
+    from .runtime import original_csharp_draw
+    return original_csharp_draw()
 
 
 # Offshore wave direction
