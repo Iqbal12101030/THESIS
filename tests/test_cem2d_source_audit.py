@@ -73,6 +73,33 @@ class SourceAuditTests(unittest.TestCase):
                 self.assertEqual(run.returncode, 0, run.stderr)
             self.assertEqual(outputs[0].read_bytes(), outputs[1].read_bytes())
 
+    def test_recorded_dotnet_ticks_replay_exactly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            dem, ticks = folder / "dem.asc", folder / "ticks.txt"
+            sample_dem(dem)
+            # Each original C# RandZeroToOne constructs NEW System.Random(tick).
+            ticks.write_text("100 100 101 101 102 102\n")
+            outputs = [folder / "replay1.asc", folder / "replay2.asc"]
+            for output in outputs:
+                run = subprocess.run(
+                    [sys.executable, "-m", "src.cem2d_python", str(dem),
+                     "--steps", "2", "--height", "0.6", "--period", "8",
+                     "--angle", "15", "--csharp-ticks", str(ticks),
+                     "--output", str(output)],
+                    cwd=ROOT, capture_output=True, text=True, timeout=50)
+                self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertEqual(outputs[0].read_bytes(), outputs[1].read_bytes())
+            ticks.write_text("42\n")
+            failed = subprocess.run(
+                [sys.executable, "-m", "src.cem2d_python", str(dem),
+                 "--steps", "2", "--height", "0.6", "--period", "8",
+                 "--angle", "15", "--csharp-ticks", str(ticks),
+                 "--output", str(folder / "incomplete.asc")],
+                cwd=ROOT, capture_output=True, text=True, timeout=50)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("tick seeds exhausted", failed.stderr)
+
     def test_recorded_wave_cli_and_optional_tides_slr(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
