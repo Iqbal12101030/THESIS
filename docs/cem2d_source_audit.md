@@ -34,6 +34,10 @@ The C# startup `metaFile.out` is not proof of manual waves actually used during 
 - Exact executable-to-port equivalence remains **unverified**. Do not alter transport coefficients to force one empirical output match.
 - BaCEM/Ding cross-shore physics are separate thesis development tasks, not automatically completed by the CEM2D reference port.
 
+## Decompiled binary available (superseding the earlier provenance blocker)
+
+The user has now provided the **ILSpy decompilation of their original CEM2D.exe**. Its compiled numerical methods differ materially from the 2019 source. The version-specific implementation, source checks, original C# first-checkpoint fixture and remaining limitations are documented in [the executable audit](cem2d_executable_revision_audit.md). The historical discussion below describes the evidence available **before** that decompiled source was obtained.
+
 ## Binary/source provenance limitation
 
 The user's 2018 QuickStart Windows executable has SHA-256 `572c8c3257d3d6058bdc43bd81c092b014f51eb9f02a9f6be9c6ff3468c6d52e` and its ClickOnce manifest requests CLR `4.0.30319.0`. The archived C# source in Git history is a separate provenance item and has not been demonstrated to be the **exact** source snapshot used to compile that binary. Executable strings include both `DEM_File_` and `TElevationDomain_File_` path prefixes, whereas the archived source's visible saving routine uses `TElevationDomain_File_`. The literal `DEM_File_` output name appears in the executable's embedded strings but **does not occur anywhere** in the 24,560-line uploaded 2019 C# source. The 2018 Windows binary must therefore **not** be assumed to originate from the provided source snapshot. For perfect binary equivalence, reconstruct or obtain the compiled source revision, then test that exact revision rather than altering transport equations to fit one stochastic run.
