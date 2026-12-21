@@ -51,6 +51,10 @@ The desktop interface requires Tkinter. See the [model guide](src/cem2d_python/R
 
 See the [B_01 checkpoint verification guide](docs/b01_verification.md) for counter-aligned Python output (1, 11, 21, 31 completed updates), padded-domain cropping, reproducibility limits, and the corrected desktop status indicators. Run `Run_Tests.bat` after updating your local checkout.
 
+## C# scientific source audit
+
+The active CEM2D reference calculation has been compared with the archived original C# source. [Audit and B_01 diagnosis](docs/cem2d_source_audit.md) documents the original's unfinished legacy routines, explicitly supported Python forcing modes, and why the remaining first-checkpoint mismatch cannot be attributed to random sweep direction alone. The numerical sediment-transport equations are unchanged.
+
 ## Research status
 
 See the [thesis overview](docs/thesis_overview.md) and [methodology decisions](docs/methodology_decisions.md). Bangladesh-specific physics and field validation have not yet been established. Exact equivalence with the original Windows executable has not been established.
