@@ -12,7 +12,8 @@ def advance_wave_cycle(s, draw=model.rand_zero_to_one, report=None):
         report("results", s)
     draw()  # Original CEMmain discards one random draw before wave selection.
     if s.autorestart == 1 and s.counter == 0:
-        s.WaveIn = 0
+        if s.reference_version == "archive":
+            s.WaveIn = 0
         values = Path(f"INPUT_FILES/UA_WaveClimate/UA_WC_Run_{s.Restart_count}.txt").read_text().replace(",", " ").split()
         s.Asym, s.Highness = float(values[0]), 1-float(values[1])
     s.WaveAngle = model.find_wave_angle(s, draw)
