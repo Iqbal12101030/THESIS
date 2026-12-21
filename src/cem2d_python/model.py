@@ -51,7 +51,8 @@ def create_state(xmax, ymax, cell_width=100, initial_depth=10, init_beach=25):
                         manual_angle=0.0, manual_period=8.0, manual_height=1.7,
                         DoTides=0, DoSLR=0, WLCount=-1, WLArray=[],
                         SLRCount=-1, SLRArray=[], SLR=0.0, SLRrate=0,
-                        HighWaterHeight=0.0, FindStart=0, FindRockStart=0,
+                        HighWaterHeight=0.0, reference_version="archive",
+                        FindStart=0, FindRockStart=0,
                         FindCellError=5, StopAfter=0.0, seed=1,
                         cycle=0.0, time_factor=1.0, save_time=0.0,
                         saveinterval=1000.0, hit=0, TotalSediment=0.0,
@@ -174,6 +175,12 @@ def rand_zero_to_one():
     """Equivalent to the archived C# RandZeroToOne() under legacy .NET seeds."""
     from .runtime import original_csharp_draw
     return original_csharp_draw()
+
+
+def rand_zero_to_one_executable():
+    """Use the Random().Next(0, 101) / 100 draw from the supplied Windows executable."""
+    from .runtime import original_csharp_draw_executable
+    return original_csharp_draw_executable()
 
 
 # Offshore wave direction
@@ -394,7 +401,7 @@ def _raise_positive(base, exponent):
 
 # Wave transformation and sediment transport
 def sed_trans(i, shore_angle, max_t, wave_angle, period, offshore_wave_height,
-              time_step_value, angle_1, volume_across_border):
+              time_step_value, angle_1, volume_across_border, k_break=0.4):
     """Wave transformation and sediment transport"""
     if not (math.isfinite(period) and period > 0 and
             math.isfinite(offshore_wave_height) and offshore_wave_height > 0 and
@@ -403,7 +410,6 @@ def sed_trans(i, shore_angle, max_t, wave_angle, period, offshore_wave_height,
 
     depth = 3 * offshore_wave_height
     refract_step = 0.2
-    k_break = 0.4
     rho = 1020.0
 
     angle_deep = wave_angle - shore_angle
@@ -467,7 +473,8 @@ def determine_sed_transport(s):
                 do_flux = False
             if do_flux:
                 sed_trans(i, used, max_t, s.WaveAngle, s.Period, s.OffShoreWvHt,
-                          s.TimeStepValue, s.Angle_1, s.VolumeAcrossBorder)
+                          s.TimeStepValue, s.Angle_1, s.VolumeAcrossBorder,
+                          k_break=0.5 if s.reference_version == "executable" else 0.4)
     direction[0] = direction[1]
     direction[s.TotalBeachCells - 1] = direction[s.TotalBeachCells - 2]
 
@@ -622,7 +629,8 @@ def _landslide_cell(s, x, y):
 # Slope relaxation
 def oops_im_landsliding(s):
     """Slope relaxation"""
-    if s.counter % 10 == 0:
+    interval = 50 if s.reference_version == "executable" else 10
+    if s.counter % interval == 0:
         for repeat in range(2):
             for x in range(2, s.pbEnd - 2):
                 for y in range(2, s.ymax - 2):
