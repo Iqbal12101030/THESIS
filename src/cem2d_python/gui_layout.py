@@ -7,11 +7,11 @@ def build(app):
     """Keep the elevation map visible beside scrollable model controls."""
     heading = ttk.Frame(app, padding=(8, 1, 8, 8))
     heading.pack(fill="x")
-    ttk.Label(heading, text="CEM2D", font=("Segoe UI", 17, "bold"),
+    ttk.Label(heading, text="Iqbal Coastal Evolution Model", font=("Segoe UI", 16, "bold"),
               foreground="#183b55").pack(side="left")
-    ttk.Label(heading, text="Coastline Evolution Model",
-              foreground="#64758a", font=("Segoe UI", 10)).pack(
-                  side="left", padx=(14, 0), pady=(6, 0))
+    ttk.Label(heading, text="ICEM · CEM2D reference",
+              foreground="#64758a", font=("Segoe UI", 9)).pack(
+                  side="right", pady=(6, 0))
 
     workspace = ttk.Frame(app)
     workspace.pack(fill="both", expand=True)
@@ -128,10 +128,12 @@ def build(app):
     ttk.Combobox(terrain, textvariable=app.profile, state="readonly",
                  values=("Original executable", "Archived source")).grid(
         row=4, column=0, columnspan=2, sticky="ew", pady=(3, 6))
-    field(terrain, 5, "Simulation steps", app.steps)
-    ttk.Label(terrain, text="Number of model time steps to run",
+    field(terrain, 5, "Simulate for (days)", app.steps)
+    field(terrain, 6, "Map update interval (days)", app.map_interval)
+    ttk.Label(terrain, text="One model step represents one simulated day. "
+              "Map frames may be combined for smooth performance.",
               style="Hint.TLabel", wraplength=275).grid(
-                  row=6, column=0, columnspan=2, sticky="w", pady=(0, 2))
+                  row=7, column=0, columnspan=2, sticky="w", pady=(2, 2))
 
     waves = group("Wave conditions")
     ttk.Label(waves, text="Forcing mode", style="Field.TLabel").grid(
