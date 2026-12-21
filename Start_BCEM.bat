@@ -9,8 +9,8 @@ if not errorlevel 1 (
 )
 if errorlevel 1 (
     echo.
-    echo CEM2D could not start. Python 3 with Tkinter is required.
-    echo Try: python -m src.cem2d_python.gui
+    echo BCEM could not start. Install Python 3 with Tkinter.
+    echo Ensure this file is inside the extracted BCEM project folder.
     pause
 )
 endlocal

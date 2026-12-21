@@ -1,24 +1,34 @@
-# Data and local results
+# Python and virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Generated outputs and local study datasets
 data/raw/
 data/processed/
 outputs/
 results/
+*.log
+
+# Private local settings
 .env
 .env.*
 !.env.example
 
-# Optional local copies of vendor QuickStart software and assets
+# Archived third-party desktop packages (never commit)
 desktop/CEM2D_QuickStart/
 desktop/downloads/
 
-# Windows / Visual Studio build outputs
+# IDE, OS and Windows build files
 .vs/
 **/bin/
 **/obj/
 *.user
 *.suo
-
-# IDE and operating-system files
 .vscode/
 .idea/
 .DS_Store

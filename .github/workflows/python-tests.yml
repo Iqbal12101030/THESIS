@@ -1,32 +1,30 @@
-name: CEM2D Python tests
+name: BCEM validation
+
 on:
   push:
-    branches: [main, python-only-cleanup, group-scientific-model, annotate-scientific-model]
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
-  test:
+  validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install graphical test dependencies
+      - name: Compile Python sources
+        run: python -m compileall -q src tools tests
+      - name: Install GUI test dependencies
         run: sudo apt-get update -qq && sudo apt-get install -y xvfb xauth python3-tk
-      - name: Run Python regression tests
-        run: python -m unittest discover -s tests -p 'test_cem2d*.py' -v
-
-      - name: Require GUI smoke test environment
+      - name: Verify Tk virtual display
         run: |
           command -v xvfb-run
-          python -c 'import tkinter'
-
-      - name: Check exact equivalence of structural reorganization
-        if: github.ref_name == 'group-scientific-model'
-        run: python tools/verify_model_reorganization.py
+          python -c "import tkinter"
+      - name: Run numerical and desktop regression tests
+        run: python -m unittest discover -s tests -p 'test_cem2d*.py' -v
