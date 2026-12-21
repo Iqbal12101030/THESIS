@@ -19,6 +19,12 @@ python -m src.cem2d_python path/to/dem.asc --steps 10 --height 0.6 --period 8 --
 
 The original 100 m uploaded benchmark DEM is available as [DEM_Example.txt.gz](../../data/cem2d-quickstart/DEM_Example.txt.gz). The regression suite checks its uncompressed checksum and runs 30 numerical timesteps on the padded domain. No C# compiler or .NET SDK is required. Tkinter and a virtual display are optional for the GUI smoke test.
 
+## Additional CLI forcing and source audit
+
+The headless command supports `--wave-file` (observed wave triples), `--stochastic` with `--asym` and `--high-angle-fraction`, optional tides/sea-level rise, reproducible `--seed` and `--wave-log`. `--seed` only controls Python random sampling; it cannot reproduce the historical C# executable's unknown random sequence. Invalid DEMs and incomplete/non-finite recorded wave files now fail explicitly before being simulated. The archived C# `ReadWaveIn()` binned-wave loader is itself commented out and has not been fabricated in Python.
+
+See the [source-code audit](../../docs/cem2d_source_audit.md) and [first-checkpoint sweep diagnostic](../../tools/probe_sweep_order.py). The desktop GUI remains manual-wave only; the remaining original GUI functionality is not fully ported.
+
 ## Verification history
 
 The complete earlier C#–Python differential harnesses, original sources, and detailed verification documentation remain in [historical commit 05fb63b](https://github.com/Iqbal12101030/THESIS/tree/05fb63b831ec866c2a664b343f71daf99bc551b5). They are removed from main so Python study and development do not depend on C#.
