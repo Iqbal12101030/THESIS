@@ -56,6 +56,10 @@ assert seabed_box is not None and land_box is not None
 assert seabed_box[1] < land_box[1], (seabed_box, land_box)
 assert app.progress_label.get() == "Not started"
 assert app.master.winfo_width() >= 980
+assert app.map_interval.get() == "5"
+assert app._count() == 100
+assert app._map_interval() == 5
+assert app.master.winfo_width() >= 980
 # Checkboxes must show genuine checkmarks rather than platform X indicators.
 def descendants(root_widget):
     for child in root_widget.winfo_children():
@@ -84,6 +88,13 @@ assert app.plot is not None, "Map disappeared at the compact window size"
 assert app.plot[2] >= 150 and app.plot[3] >= 150, app.plot
 assert not visualization.geographic_corners(app.dem_path.get(), app.header)
 app.steps.set("3")
+app.map_interval.set("0")
+try:
+    app._map_interval()
+    raise AssertionError("Zero-day map interval was accepted")
+except ValueError:
+    pass
+app.map_interval.set("1")
 app.height.set("0.9")
 app.period.set("7.3")
 app.angle.set("45")
@@ -95,7 +106,19 @@ until = time.monotonic() + 15
 while app.running and time.monotonic() < until:
     root.update()
 assert app.state.counter == 3, app.state.counter
+assert app._frame["counter"] == 3
+assert app.progress_label.get() == "Day 3 of 3", app.progress_label.get()
+assert "day 3" in app.status.get().lower(), app.status.get()
 assert app.state.DoSLR == 1
+# A second run continues from the current simulated day.
+app.steps.set("2")
+root.update()
+app.run()
+until = time.monotonic() + 15
+while app.running and time.monotonic() < until:
+    root.update()
+assert app.state.counter == 5, app.state.counter
+assert app.progress_label.get() == "Day 5 of 5", app.progress_label.get()
 app.show_initial.set(False)
 app.focus.set(False)
 app.draw()
@@ -154,6 +177,7 @@ def simulated_heavy_step(*args, **kwargs):
     return original_step(*args, **kwargs)
 gui.model.advance_wave_cycle = simulated_heavy_step
 app.steps.set("10")
+app.map_interval.set("2")
 app.run()
 assert app.running
 assert app.run_button.instate(["disabled"])
@@ -168,6 +192,8 @@ while app.running and time.monotonic() < limit:
         saw_intermediate_map = True
         assert app.plot is not None
         assert app.plot[6] is app._frame["elevation"]
+        assert app._frame["counter"] % 2 == 0, app._frame["counter"]
+        assert app.progress_label.get().startswith("Day ")
         app.pause()
         break
     time.sleep(0.01)

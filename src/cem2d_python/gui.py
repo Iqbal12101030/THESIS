@@ -33,7 +33,8 @@ class CEM2DApp(ttk.Frame):
         self.height = tk.StringVar(value="0.9")
         self.period = tk.StringVar(value="7.3")
         self.angle = tk.StringVar(value="45")
-        self.steps = tk.StringVar(value="100")
+        self.steps = tk.StringVar(value="100")  # simulated days (daily model)
+        self.map_interval = tk.StringVar(value="5")  # display only, never physics
         self.asym = tk.StringVar(value="0.5")
         self.high_fraction = tk.StringVar(value="0.5")
         self.wave_file = tk.StringVar()
@@ -99,7 +100,7 @@ class CEM2DApp(ttk.Frame):
         n = self._frame["counter"] if self._frame else 0
         total = max(1, self.target_iteration)
         self.progress["value"] = min(100, 100.0 * n / total)
-        self.progress_label.set(f"{n:,} / {total:,} steps")
+        self.progress_label.set(f"Day {n:,} of {total:,}")
 
     def browse(self):
         path = filedialog.askopenfilename(filetypes=[
@@ -135,10 +136,18 @@ class CEM2DApp(ttk.Frame):
         return value
 
     def _count(self):
-        steps = int(self.steps.get())
-        if steps < 1:
-            raise ValueError("Simulation steps must be a positive integer")
-        return steps
+        """CEM2D uses one numerical update per simulated day."""
+        days = int(self.steps.get())
+        if days < 1:
+            raise ValueError("Simulation duration must be a positive number of days")
+        return days
+
+    def _map_interval(self):
+        """Display-only cadence, measured in completed model days."""
+        days = int(self.map_interval.get())
+        if days < 1:
+            raise ValueError("Map update interval must be at least one day")
+        return days
 
     def _water(self):
         tide, slr = self.do_tides.get(), self.do_slr.get()
@@ -230,7 +239,7 @@ class CEM2DApp(ttk.Frame):
             self._initialize()
             self.target_iteration = None
             self._update_progress()
-            self.status.set(f"Loaded | {len(dem)} × {len(dem[0])} cells | step 0")
+            self.status.set(f"Loaded | {len(dem)} × {len(dem[0])} cells | day 0")
             self.draw()
         except (ValueError, OSError, KeyError, IndexError) as exc:
             messagebox.showerror("DEM load failed", str(exc))
@@ -245,6 +254,7 @@ class CEM2DApp(ttk.Frame):
                 return
         try:
             count = self._count()
+            display_every = self._map_interval()
             s = self.state
             if s.reference_version != self._version():
                 raise ValueError("Reload DEM after changing the reference version")
@@ -264,17 +274,19 @@ class CEM2DApp(ttk.Frame):
                     s.manual_period = self._number("Period", self.period.get(), True)
                     s.manual_angle = self._number("Angle", self.angle.get())
                 s.StopAfter = s.counter + count - 1
-            self.target_iteration = s.counter + count
+            start_day = s.counter
+            self.target_iteration = start_day + count
             self._events = queue.Queue(maxsize=3)
             self._stop_requested = threading.Event()
             self.running = True
             self._busy(True)
             self.status.set(
-                f"Running | {s.counter}/{self.target_iteration} steps | live map")
+                f"Running | day {s.counter}/{self.target_iteration} | live map")
             self._update_progress()
             self._worker = threading.Thread(
-                target=self._simulate, args=(s, self.target_iteration),
-                name="CEM2D-model", daemon=True)
+                target=self._simulate,
+                args=(s, self.target_iteration, display_every, start_day),
+                name="ICEM-reference-model", daemon=True)
             self._worker.start()
             self._poll_id = self.after(60, self._poll_simulation)
         except (ValueError, OSError, IndexError) as exc:
@@ -294,7 +306,7 @@ class CEM2DApp(ttk.Frame):
                 except queue.Empty:
                     pass
 
-    def _simulate(self, state, target):
+    def _simulate(self, state, target, display_every, start_day):
         """Only this worker mutates the model; it never calls Tkinter."""
         try:
             last_frame = time.monotonic()
@@ -317,7 +329,9 @@ class CEM2DApp(ttk.Frame):
                 # Derive immutable display snapshots only periodically.
                 # This avoids Tk redraw work on every scientific time step.
                 now = time.monotonic()
-                if now - last_frame >= 0.20 and state.counter < target:
+                if (state.counter < target
+                        and (state.counter - start_day) % display_every == 0
+                        and now - last_frame >= 0.20):
                     self._publish(("frame", self._capture_frame(state)))
                     last_frame = now
                 if not proceed:
@@ -353,7 +367,7 @@ class CEM2DApp(ttk.Frame):
                 self.status.set("Pausing after the current model step...")
             elif outcome is None:
                 self.status.set(
-                    f"Running | {latest['counter']}/{self.target_iteration} steps")
+                    f"Running | day {latest['counter']}/{self.target_iteration}")
 
         if outcome is not None:
             self.running = False
@@ -365,11 +379,11 @@ class CEM2DApp(ttk.Frame):
                 reason = outcome[1]
                 progress = self._frame["counter"] if self._frame else 0
                 if reason == "completed":
-                    self.status.set(f"Completed | {progress} steps")
+                    self.status.set(f"Completed | day {progress}")
                 elif reason == "paused":
-                    self.status.set(f"Paused | {progress} steps")
+                    self.status.set(f"Paused | day {progress}")
                 else:
-                    self.status.set(f"Stopped early | {progress} steps")
+                    self.status.set(f"Stopped early | day {progress}")
         if self.running:
             self._poll_id = self.after(65, self._poll_simulation)
 
@@ -380,7 +394,7 @@ class CEM2DApp(ttk.Frame):
             self.status.set("Pausing after the current model step...")
         elif self.state is not None:
             count = self._frame["counter"] if self._frame else self.state.counter
-            self.status.set(f"Paused | {count} steps")
+            self.status.set(f"Paused | day {count}")
 
     def close(self):
         self._stop_requested.set()
@@ -593,7 +607,7 @@ class CEM2DApp(ttk.Frame):
         pw = w-x0-(195 if self.show_colorbar.get() else 23)
         ph = h-y0-92
         c.create_text(x0+pw/2, 27,
-            text=f"Coastal terrain  |  {frame['counter']:,} simulation steps",
+            text=f"Coastal terrain  |  Day {frame['counter']:,}",
             fill="#233750", font=("Segoe UI", 14, "bold"))
         self._raster(x0,y0,pw,ph,z,bottom,top)
         if self.show_initial.get():
@@ -637,19 +651,19 @@ class CEM2DApp(ttk.Frame):
             self.status.set("Pause the simulation before exporting the DEM")
             return
         path = filedialog.asksaveasfilename(
-            initialfile=f"Coastline_after_{self.state.counter:04d}_steps.asc",
+            initialfile=f"IqbalCoast_after_day_{self.state.counter:04d}.asc",
             defaultextension=".asc", filetypes=[("ASCII DEM","*.asc")])
         if path:
             try:
                 io.write_dem(path, self.state, self.header)
-                self.status.set(f"Saved CEM2D model-datum DEM after {self.state.counter} steps")
+                self.status.set(f"Saved reference-model DEM after day {self.state.counter}")
             except OSError as exc:
                 messagebox.showerror("Save failed", str(exc))
 
 
 def main():
     root=tk.Tk()
-    root.title("CEM2D | Coastline Evolution Model")
+    root.title("Iqbal Coastal Evolution Model (ICEM)")
     root.geometry("1200x760")
     root.minsize(980,580)
     app = CEM2DApp(root)

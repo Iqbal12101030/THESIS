@@ -4,6 +4,8 @@ Undergraduate thesis research in Civil Engineering, Rajshahi University of Engin
 
 The current work focuses on studying and verifying a Python port of CEM2D v1.1 as a reference for coastal evolution modelling. BaCEM itself is at the planning stage.
 
+The current desktop application is branded **Iqbal Coastal Evolution Model (ICEM)**. Its run duration and map-refresh interval are specified in simulated days (one CEM2D reference step per day). This is a UI/project identity, not a claim that the original GPL-licensed numerical equations were invented or replaced.
+
 ## Repository structure
 
 | Directory | Contents |

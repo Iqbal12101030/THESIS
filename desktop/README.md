@@ -1,4 +1,4 @@
-# CEM2D Python desktop interface
+# Iqbal Coastal Evolution Model (ICEM) desktop interface
 
 Run from the repository root (Python 3.12 + Tkinter):
 
@@ -7,6 +7,25 @@ py -3 -m src.cem2d_python.gui
 ~~~
 
 The GUI defaults to the numerically verified **original Windows executable** reference. The alternate archived-source profile remains selectable. The verified engine and physical equations are unchanged by the new viewer.
+
+## Run duration and map interval
+
+**Simulate for (days)** is the number of additional simulated days to run from the
+current state. The CEM2D numerical reference has one daily morphology time step;
+a 100-day run performs 100 steps, and running another 20 days continues to day 120.
+Loading a new DEM resets the day count.
+
+**Map update interval (days)** controls only which completed simulation days are
+eligible for a live display snapshot (default 5 days). Redraws are rate-limited
+and intermediate frames may be skipped when the calculation is faster than
+the display, but the final model day is always displayed. This setting does
+**not** change numerical time stepping, wave forcing, physical model parameters,
+or save physical DEM checkpoints. **Save DEM** exports the current final or
+paused model-datum state manually.
+
+The ICEM label identifies the user's desktop project. The active engine
+remains a CEM2D v1.1-derived Python reference (GPL v3) and does not yet
+constitute a new independently validated coastal evolution model.
 
 ## Existing model functions now visible
 
