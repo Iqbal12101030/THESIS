@@ -71,9 +71,12 @@ def main(argv=None):
         parser.error(str(exc))
     if float(header["cellsize"]) != 100:
         parser.error("The archived CEM2D default requires 100 m cells")
-    s = model.create_state(len(dem), len(dem[0]))
-    s.reference_version = "executable" if args.executable_reference else "archive"
+    s = model.create_state(len(dem), len(dem[0]),
+                           reference_version="executable" if args.executable_reference else "archive")
     s.StopAfter = args.steps - 1
+    if args.wave_log:
+        # Explicit CLI instrumentation is independent of the historical GUI default.
+        s.Wavedata = "y"
     if args.wave_file:
         s.WaveIn, s.wave_filename = 2, args.wave_file
     elif args.stochastic:
