@@ -189,8 +189,12 @@ def find_wave_angle(s, draw=rand_zero_to_one):
     if s.WaveIn == 1:
         rand_bin, rand_angle = draw(), draw()
         i = 1
-        while not rand_bin < s.WaveProb[i]:
+        while i < len(s.WaveProb) and not rand_bin < s.WaveProb[i]:
             i += 1
+        if i >= len(s.WaveProb):
+            raise ValueError("WaveIn=1 has no matching cumulative probability bin; "
+                             "the original C# ReadWaveIn() is unimplemented, "
+                             "so initialize WaveProb and WaveMax explicitly")
         angle = -(rand_angle*(s.WaveMax[i]-s.WaveMax[i-1])+s.WaveMax[i-1])*PI/180
     if s.WaveIn == 2:
         real_wave_in(s)
@@ -208,6 +212,8 @@ def find_wave_angle(s, draw=rand_zero_to_one):
         if angle > 90 or angle < -90:
             angle, s.OffShoreWvHt = 0.0, 1e-10
         angle /= 180/PI
+    if s.WaveIn not in (0, 1, 2, 3):
+        raise ValueError(f"Unsupported CEM2D wave mode: {s.WaveIn}")
     return angle
 
 
