@@ -98,7 +98,8 @@ def main(argv=None):
             "period_s": args.period,
             "angle_deg": args.angle,
             "python_random_seed": args.seed,
-            "original_csharp_random_stream_matched": bool(args.csharp_ticks),
+            "original_csharp_random_stream_matched": None,
+            "csharp_tick_trace_supplied": bool(args.csharp_ticks),
             "rng_mode": ("recorded_dotnet_tick_replay" if args.csharp_ticks else
                          "original_legacy_dotnet_clock" if args.seed is None else "python_testing_seed"),
             "seed_trace": args.csharp_ticks,
