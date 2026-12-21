@@ -38,6 +38,35 @@ def framework_draw(seed):
     return (int(value * (1.0 / _INT_MAX) * 1000) + 1) / 1000.0
 
 
+def csharp_tick_count():
+    """Source-equivalent seed for .NET Framework's parameterless Random().
+
+    Environment.TickCount is a signed 32-bit millisecond count since boot on
+    Windows. The historical CEM2D executable creates a NEW Random per call;
+    it does not retain a common random generator. Non-Windows environments
+    use a monotonic millisecond counter for an approximate seed source.
+    """
+    import os
+    import time
+    if os.name == "nt":
+        import ctypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.GetTickCount.restype = ctypes.c_uint32
+        return _int32(int(kernel32.GetTickCount()))
+    return _int32(time.monotonic_ns() // 1_000_000)
+
+
+def original_csharp_draw():
+    """Port C# RandZeroToOne(): new Random().Next(0,1000), then (n+1)/1000.
+
+    The legacy .NET Framework seeded algorithm is implemented in
+    framework_draw(); the original program's historical clock ticks are
+    unknown, so past executable trajectories cannot be reconstructed
+    without their actual seed stream.
+    """
+    return framework_draw(csharp_tick_count())
+
+
 class SeedReplay:
     """SeedReplay"""
     def __init__(self, seeds: Iterable[int]):
