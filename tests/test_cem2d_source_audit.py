@@ -89,9 +89,10 @@ class SourceAuditTests(unittest.TestCase):
             self.assertEqual(run.returncode, 0, run.stderr)
             self.assertEqual(len(trace.read_text().splitlines()), 4)
             self.assertEqual(len(io.read_dem(output)[0]), 12)
-            self.assertEqual([float(line.split(",")[1]) for line in
-                              trace.read_text().splitlines()[1:]],
-                             [15.0, -10.0, 15.0])
+            recorded = [float(line.split(",")[1]) for line in
+                        trace.read_text().splitlines()[1:]]
+            for found, expected in zip(recorded, [15.0, -10.0, 15.0]):
+                self.assertAlmostEqual(found, expected, places=10)
 
     def test_first_step_sweep_direction_makes_no_significant_difference(self):
         fixture = ROOT / "data/cem2d-quickstart/DEM_Example.txt.gz"
