@@ -373,7 +373,7 @@ class CEM2DApp(ttk.Frame):
             self._frame_ack.set()
             if self._stop_requested.is_set() and outcome is None:
                 self.status.set("Pausing after the current model step...")
-            self.view_state.set("PAUSING")
+                self.view_state.set("PAUSING")
             elif outcome is None:
                 self.status.set(
                     f"Running | day {latest['counter']}/{self.target_iteration}")
@@ -406,6 +406,7 @@ class CEM2DApp(ttk.Frame):
         if self.running:
             self._stop_requested.set()
             self.status.set("Pausing after the current model step...")
+            self.view_state.set("PAUSING")
         elif self.state is not None:
             count = self._frame["counter"] if self._frame else self.state.counter
             self.status.set(f"Paused | day {count}")
