@@ -33,8 +33,8 @@ def main(argv=None):
     parser.add_argument("--angle", type=float, required=True)
     parser.add_argument("--counters", type=parse_counters, default=[0, 10, 20, 30],
                         help="C# output labels; e.g. 0,10,20,30 (default)")
-    parser.add_argument("--seed", type=int, default=20261221,
-                        help="Seed for repeatable Python sampling; does NOT seed original C#")
+    parser.add_argument("--seed", type=int, default=None,
+                        help="Optional Python-only test seed; omit to use the original C# draw routine")
     args = parser.parse_args(argv)
     if not all(math.isfinite(v) for v in (args.height, args.period, args.angle)):
         parser.error("Wave inputs must be finite")
@@ -53,9 +53,14 @@ def main(argv=None):
         state.manual_period = args.period
         state.manual_angle = args.angle
         state.StopAfter = max(args.counters)
-        rng = random.Random(args.seed)
-        def draw():
-            return rng.randrange(1, 1001) / 1000.0
+        if args.seed is None:
+            # Original C# RandZeroToOne: a NEW legacy System.Random each call.
+            draw = model.rand_zero_to_one
+        else:
+            # Explicit reproducibility mode only; not the original C# clock seed.
+            rng = random.Random(args.seed)
+            def draw():
+                return rng.randrange(1, 1001) / 1000.0
         snapshots = []
         requested = set(args.counters)
         # C# writes label 0 *after* update 1 and label K *after* update K+1.
@@ -79,6 +84,7 @@ def main(argv=None):
             "angle_deg": args.angle,
             "python_random_seed": args.seed,
             "original_csharp_random_stream_matched": False,
+            "rng_mode": "original_legacy_dotnet_clock" if args.seed is None else "python_testing_seed",
             "explanation": "C# DEM_File_K is emitted after K+1 updates; seed controls Python only.",
             "snapshots": snapshots,
         }
