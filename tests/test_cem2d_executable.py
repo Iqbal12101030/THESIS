@@ -39,6 +39,15 @@ class CompiledExecutableSourceTests(unittest.TestCase):
         state = model.create_state(6, 7)
         self.assertEqual(state.reference_version, "archive")
 
+    def test_executable_defaults_match_compiled_field_and_gui_values(self):
+        state = model.create_state(6, 7, reference_version="executable")
+        self.assertEqual((state.Period, state.OffShoreWvHt), (12.0, 0.5))
+        self.assertEqual((state.manual_height, state.manual_period, state.manual_angle),
+                         (0.9, 7.3, 45.0))
+        self.assertEqual((state.WaveIn, state.Wavedata), (0, "n"))
+        with self.assertRaises(ValueError):
+            model.create_state(6, 7, reference_version="invented")
+
     def test_breaking_coefficient_from_decompiled_exe_changes_transport(self):
         params = (1, 0.0, "n", 0.7853981635, 7.3, 0.9, 1)
         archive_angle, exe_angle = [0., 0.], [0., 0.]
