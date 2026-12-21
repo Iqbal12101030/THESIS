@@ -3,7 +3,7 @@ import math
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
-from . import model, io, visualization as viz
+from . import model, io, visualization as viz, gui_layout
 
 
 class CEM2DApp(ttk.Frame):
@@ -61,11 +61,6 @@ class CEM2DApp(ttk.Frame):
                         padding=(13, 7))
         style.map("Accent.TButton", background=[("active", "#105071")])
         self._controls()
-        self.canvas = tk.Canvas(self, height=475, bg="#ffffff",
-                                highlightbackground="#cdd8e4", highlightthickness=1)
-        ttk.Label(self, text="COASTAL MORPHOLOGY  /  LIVE ELEVATION MAP",
-                  style="Section.TLabel").pack(anchor="w", pady=(5, 6))
-        self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", self._queue_draw)
         self.canvas.bind("<Motion>", self._hover)
         self.canvas.bind("<Leave>", lambda e: self.cursor.set(""))
@@ -77,121 +72,7 @@ class CEM2DApp(ttk.Frame):
         self._update_progress()
 
     def _controls(self):
-        """Unified simulation controls with a separate presentation tab."""
-        masthead = tk.Frame(self, bg="#12283e", padx=18, pady=12)
-        masthead.pack(fill="x")
-        tk.Label(masthead, text="COASTAL RESEARCH  /  NUMERICAL MODELLING", bg="#12283e",
-                 fg="#8cc5dc", font=("Segoe UI", 9, "bold")).pack(anchor="w")
-        tk.Label(masthead, text="CEM2D  Simulation Studio", bg="#12283e",
-                 fg="white", font=("Segoe UI", 20, "bold")).pack(anchor="w")
-        tk.Label(masthead, text="Python reference implementation  |  Local desktop workspace",
-                 bg="#12283e", fg="#c7d9e6", font=("Segoe UI", 10)).pack(anchor="w")
-        shell = ttk.Frame(self)
-        shell.pack(fill="x", pady=(10, 7))
-        notebook = ttk.Notebook(shell)
-        notebook.pack(fill="x")
-        setup = ttk.Frame(notebook, padding=10)
-        display = ttk.Frame(notebook, padding=12)
-        notebook.add(setup, text="  Simulation setup  ")
-        notebook.add(display, text="  Map preferences  ")
-        for col in range(3):
-            setup.columnconfigure(col, weight=1, uniform="panel")
-        panels = []
-        for col, heading in enumerate(("01  INPUT & RUN SETTINGS", "02  WAVE CONDITIONS",
-                                       "03  WATER LEVEL")):
-            panel = ttk.LabelFrame(setup, text=" " + heading + " ", padding=10)
-            panel.grid(row=0, column=col, sticky="nsew", padx=(0, 8) if col < 2 else 0)
-            for inner in (0, 1):
-                panel.columnconfigure(inner, weight=1)
-            panels.append(panel)
-        d, w, t = panels
-
-        def field(parent, row, col, label, variable):
-            ttk.Label(parent, text=label, style="Field.TLabel").grid(
-                row=row, column=col, sticky="w", padx=(0, 8), pady=(6, 2))
-            ttk.Entry(parent, textvariable=variable).grid(
-                row=row+1, column=col, sticky="ew", padx=(0, 8), pady=(0, 3))
-
-        ttk.Label(d, text="Elevation grid  /  ESRI ASCII", style="Field.TLabel").grid(
-            row=0, column=0, columnspan=2, sticky="w")
-        ttk.Entry(d, textvariable=self.dem_path).grid(
-            row=1, column=0, columnspan=2, sticky="ew", pady=(3, 4))
-        ttk.Button(d, text="Browse DEM...", command=self.browse).grid(
-            row=2, column=0, sticky="w", pady=(2, 10))
-        ttk.Label(d, text="Reference profile", style="Field.TLabel").grid(
-            row=3, column=0, columnspan=2, sticky="w")
-        ttk.Combobox(d, textvariable=self.profile, state="readonly",
-                     values=("Original executable", "Archived source")).grid(
-            row=4, column=0, columnspan=2, sticky="ew", pady=(4, 5))
-        field(d, 5, 0, "Additional updates", self.steps)
-        ttk.Label(d, text="Reference grid resolution: 100 m", style="Hint.TLabel").grid(
-            row=7, column=0, columnspan=2, sticky="w", pady=(8, 0))
-
-        ttk.Label(w, text="Wave forcing input", style="Field.TLabel").grid(
-            row=0, column=0, columnspan=2, sticky="w")
-        ttk.Combobox(w, textvariable=self.wave_mode, state="readonly",
-                     values=("Manual", "Stochastic", "Wave file")).grid(
-            row=1, column=0, columnspan=2, sticky="ew", pady=(3, 4))
-        field(w, 2, 0, "Wave height (m)", self.height)
-        field(w, 2, 1, "Wave period (s)", self.period)
-        field(w, 4, 0, "Incident angle (deg)", self.angle)
-        field(w, 4, 1, "Wave asymmetry [0-1]", self.asym)
-        field(w, 6, 0, "High-angle fraction [0-1]", self.high_fraction)
-        ttk.Label(w, text="Wave data file (angle, period, height)",
-                  style="Field.TLabel").grid(row=8, column=0, columnspan=2,
-                                              sticky="w", pady=(8, 0))
-        ttk.Entry(w, textvariable=self.wave_file).grid(
-            row=9, column=0, columnspan=2, sticky="ew", pady=(3, 4))
-        ttk.Button(w, text="Browse wave file...", command=self.browse_wave).grid(
-            row=10, column=0, sticky="w")
-
-        ttk.Checkbutton(t, text="Enable tidal fluctuation", variable=self.do_tides).grid(
-            row=0, column=0, columnspan=2, sticky="w", pady=(1, 5))
-        field(t, 1, 0, "Minimum tide (m)", self.low_tide)
-        field(t, 1, 1, "Tidal range (m)", self.tidal_range)
-        ttk.Separator(t).grid(row=3, column=0, columnspan=2, sticky="ew", pady=10)
-        ttk.Checkbutton(t, text="Enable sea-level rise", variable=self.do_slr).grid(
-            row=4, column=0, columnspan=2, sticky="w", pady=(3, 5))
-        field(t, 5, 0, "Rise increment (m)", self.slr)
-        field(t, 5, 1, "Over years", self.slr_years)
-        ttk.Checkbutton(t, text="Yearly stepped SLR", variable=self.step_slr).grid(
-            row=7, column=0, columnspan=2, sticky="w", pady=(8, 1))
-        ttk.Label(t, text="Disabled options do not affect a simulation.",
-                  style="Hint.TLabel").grid(row=8, column=0, columnspan=2,
-                                              sticky="w", pady=(8, 0))
-
-        toolbar = ttk.Frame(shell, padding=(0, 10, 0, 0))
-        toolbar.pack(fill="x")
-        ttk.Button(toolbar, text="Load elevation grid", command=self.load).pack(
-            side="left", padx=(0, 8))
-        ttk.Button(toolbar, text="Run simulation", command=self.run,
-                   style="Accent.TButton").pack(side="left", padx=(0, 8))
-        ttk.Button(toolbar, text="Pause", command=self.pause).pack(
-            side="left", padx=(0, 8))
-        ttk.Button(toolbar, text="Export model DEM...", command=self.save).pack(side="left")
-        self.progress = ttk.Progressbar(toolbar, length=170, maximum=100)
-        self.progress.pack(side="right", padx=(10, 0))
-        self.progress_label = tk.StringVar(value="Not started")
-        ttk.Label(toolbar, textvariable=self.progress_label,
-                  style="Hint.TLabel").pack(side="right")
-
-        ttk.Label(display, text="Coastline overlays", style="Section.TLabel").pack(
-            anchor="w", pady=(0, 5))
-        for label, variable in (
-            ("Initial coastline (red)", self.show_initial),
-            ("Current waterline (violet)", self.show_current),
-            ("Focus display on coastline", self.focus),
-            ("Separate land and seabed elevation legends", self.show_colorbar)):
-            ttk.Checkbutton(display, text=label, variable=variable,
-                            command=self.draw).pack(anchor="w", pady=3)
-        ttk.Separator(display).pack(fill="x", pady=9)
-        ttk.Label(display, text="Physical interpretation", style="Section.TLabel").pack(
-            anchor="w", pady=(0, 5))
-        ttk.Label(display, text=("Blue indicates terrain below the DEM datum; sand and "
-            "earth tones indicate terrain at or above it. The present waterline is shown "
-            "separately, never changing land colours. Geographic corner labels require "
-            "valid projection metadata next to the DEM."), style="Hint.TLabel",
-            wraplength=950, justify="left").pack(anchor="w")
+        gui_layout.build(self)
 
     def _update_progress(self):
         """Update UI progress without touching the numerical state."""
@@ -206,9 +87,19 @@ class CEM2DApp(ttk.Frame):
 
     def browse(self):
         path = filedialog.askopenfilename(filetypes=[
-            ("ASCII DEM", "*.asc *.txt *.dat"), ("All files", "*")])
+            ("ASCII DEM", "*.asc *.txt *.dat *.gz"), ("All files", "*")])
         if path:
             self.dem_path.set(path)
+
+    def load_example(self):
+        """Load the reference DEM bundled with this repository."""
+        source = (Path(__file__).resolve().parents[2] / "data" /
+                  "cem2d-quickstart" / "DEM_Example.txt.gz")
+        if not source.is_file():
+            messagebox.showerror("Example unavailable", "Bundled example DEM was not found.")
+            return
+        self.dem_path.set(str(source))
+        self.load()
 
     def browse_wave(self):
         path = filedialog.askopenfilename(filetypes=[
@@ -501,7 +392,7 @@ class CEM2DApp(ttk.Frame):
         w,h = c.winfo_width(), c.winfo_height()
         if self.state is None:
             c.create_text(max(w/2, 260), max(h/2, 175),
-                text="No elevation grid loaded\\nSelect an ESRI ASCII DEM above to begin",
+                text="Load a 100 m ASCII DEM to display elevation and shoreline",
                 fill="#4e637b", font=("Segoe UI", 12))
             return
         if w < 450 or h < 260:
@@ -516,7 +407,7 @@ class CEM2DApp(ttk.Frame):
         pw = w-x0-(150 if self.show_colorbar.get() else 23)
         ph = h-y0-92
         c.create_text(x0+pw/2, 27,
-            text=f"Coastal elevation and shoreline  |  {s.counter:,} completed updates",
+            text=f"Elevation and shoreline  |  {s.counter:,} updates",
             fill="#233750", font=("Segoe UI", 14, "bold"))
         self._raster(x0,y0,pw,ph,z,bottom,top)
         if self.show_initial.get():
@@ -569,9 +460,9 @@ class CEM2DApp(ttk.Frame):
 
 def main():
     root=tk.Tk()
-    root.title("CEM2D Simulation Studio | Coastal Evolution")
-    root.geometry("1450x920")
-    root.minsize(1060,700)
+    root.title("CEM2D | Coastline Evolution Model")
+    root.geometry("1200x760")
+    root.minsize(980,580)
     CEM2DApp(root)
     root.mainloop()
 

@@ -17,8 +17,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install graphical test dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y xvfb xauth python3-tk
       - name: Run Python regression tests
         run: python -m unittest discover -s tests -p 'test_cem2d*.py' -v
+
+      - name: Require GUI smoke test environment
+        run: |
+          command -v xvfb-run
+          python -c 'import tkinter'
 
       - name: Check exact equivalence of structural reorganization
         if: github.ref_name == 'group-scientific-model'
