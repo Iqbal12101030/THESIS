@@ -49,6 +49,33 @@ assert app.canvas.winfo_height() >= 260, app.canvas.winfo_height()
 assert app.plot is not None, "DEM loaded but map was not drawn"
 assert app.plot[2] >= 250 and app.plot[3] >= 200, app.plot
 assert len(app.canvas.find_all()) > 20, "Map canvas contains no plotted content"
+# The benchmark has seabed at the top and land at the bottom.
+seabed_box = app.canvas.bbox("legend-seabed")
+land_box = app.canvas.bbox("legend-land")
+assert seabed_box is not None and land_box is not None
+assert seabed_box[1] < land_box[1], (seabed_box, land_box)
+assert app.progress_label.get() == "Not started"
+assert app.master.winfo_width() >= 980
+# Checkboxes must show genuine checkmarks rather than platform X indicators.
+def descendants(root_widget):
+    for child in root_widget.winfo_children():
+        yield child
+        yield from descendants(child)
+toggles = [widget for widget in descendants(app) if isinstance(widget, tk.Checkbutton)]
+assert len(toggles) >= 7
+assert all(int(widget.cget("indicatoron")) == 0 for widget in toggles)
+assert sum(widget.cget("text").startswith("✓") for widget in toggles) >= 3
+assert any(widget.cget("text").startswith("○") for widget in toggles)
+# The renderer must also reverse the legend order for an inverted coast.
+app.canvas.delete("all")
+reversed_terrain = [[-3.0 if y < 6 else 2.0 for y in range(12)]
+                    for _ in range(12)]
+app._colorbar(50, 15, 320, reversed_terrain, 0, 12)
+seabed_box = app.canvas.bbox("legend-seabed")
+land_box = app.canvas.bbox("legend-land")
+assert seabed_box[1] > land_box[1], (seabed_box, land_box)
+app.draw()
+
 # Test the compact size where the previous stacked layout failed.
 root.geometry('980x580')
 root.update()
