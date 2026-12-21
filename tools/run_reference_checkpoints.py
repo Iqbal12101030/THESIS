@@ -29,6 +29,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dem", help="Original complete 100 m DEM_Example.txt")
     parser.add_argument("--output-dir", required=True, help="Directory for aligned Python snapshots")
+    parser.add_argument("--executable-reference", action="store_true",
+                        help="Reproduce decompiled CEM2D.exe rather than archived 2019 C# source")
     parser.add_argument("--height", type=float, required=True)
     parser.add_argument("--period", type=float, required=True)
     parser.add_argument("--angle", type=float, required=True)
@@ -69,6 +71,7 @@ def main(argv=None):
         out_dir = Path(args.output_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         state = model.create_state(len(dem), len(dem[0]))
+        state.reference_version = "executable" if args.executable_reference else "archive"
         state.manual_height = args.height
         state.manual_period = args.period
         state.manual_angle = args.angle
@@ -86,20 +89,23 @@ def main(argv=None):
             seeds = [int(v) for v in Path(args.csharp_ticks).read_text().replace(",", " ").split()]
             if not seeds:
                 raise ValueError("C# tick seed log is empty")
-            replay = SeedReplay(seeds)
+            replay = SeedReplay(seeds, executable=args.executable_reference)
             def draw():
                 try:
                     return replay()
                 except StopIteration as exc:
                     raise ValueError("Recorded C# tick seeds exhausted") from exc
         elif args.seed is None:
-            # Original C# RandZeroToOne: a NEW legacy System.Random each call.
-            draw = model.rand_zero_to_one
+            # Both source revisions construct a NEW legacy System.Random for each draw,
+            # but the sampled range and scaling differ.
+            draw = (model.rand_zero_to_one_executable if args.executable_reference
+                    else model.rand_zero_to_one)
         else:
             # Explicit reproducibility mode only; not the original C# clock seed.
             rng = random.Random(args.seed)
             def draw():
-                return rng.randrange(1, 1001) / 1000.0
+                return (rng.randrange(0, 101) / 100.0 if args.executable_reference
+                        else rng.randrange(1, 1001) / 1000.0)
         snapshots = []
         waves = []
         def record(event, current):
@@ -131,6 +137,7 @@ def main(argv=None):
         metadata = {
             "source_dem": str(dem_path),
             "source_sha256": hashlib.sha256(dem_path.read_bytes()).hexdigest(),
+            "reference_version": state.reference_version,
             "height_m": args.height,
             "period_s": args.period,
             "angle_deg": args.angle,
