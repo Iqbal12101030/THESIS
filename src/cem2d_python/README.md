@@ -19,6 +19,16 @@ python -m src.cem2d_python path/to/dem.asc --steps 10 --height 0.6 --period 8 --
 
 The original 100 m uploaded benchmark DEM is available as [DEM_Example.txt.gz](../../data/cem2d-quickstart/DEM_Example.txt.gz). The regression suite checks its uncompressed checksum and runs 30 numerical timesteps on the padded domain. No C# compiler or .NET SDK is required. Tkinter and a virtual display are optional for the GUI smoke test.
 
+## Decompiled Windows executable compatibility (T_01)
+
+The actual original Windows executable was exported with ILSpy and compared against the older 2019 C# source. **They have different numerical constants**: compiled-executable wave-breaking factor `0.5` instead of `0.4`, landslide interval 50 rather than 10, and a different `System.Random.Next` range. Run the executable-matching profile with `--executable-reference`; the older `archive` profile remains the default for backward-compatible numerical tests.
+
+```bat
+py -3 -m src.cem2d_python "E:\THESIS\CEM2D_C#\INPUT_FILES\DEM_Example.txt" --steps 151 --executable-reference --height 0.9 --period 7.3 --angle 45 --slr 2 --slr-years 100 --output "E:\THESIS\Verification\Python_T01_executable.asc"
+```
+
+The original C# binary's first aligned checkpoint has now been tested against 45 measured shoreline cells: the executable profile achieved **2.67e-11 RMSE**, versus **0.0023885** with the archived source. This is strong one-step numerical evidence, not proof of long-run stochastic or GUI equivalence. See [executable audit](../../docs/cem2d_executable_revision_audit.md).
+
 ## Additional CLI forcing and source audit
 
 The headless command supports `--wave-file` (observed wave triples), `--stochastic` with `--asym` and `--high-angle-fraction`, optional tides/sea-level rise, `--wave-log`, and optional recorded C# `--csharp-ticks` replay. **By default**, random values come from the original C# algorithm: a fresh legacy .NET `Random()` per call, clock-seeded using Windows `GetTickCount`. On non-Windows systems the clock source is only an approximation. The optional `--seed` flag is a **Python-only test mode**, not a faithful emulation of a historical C# run. To reconstruct the exact original stochastic sequence, the original per-draw tick seeds must be available. Invalid DEMs and incomplete/non-finite recorded wave files now fail explicitly before being simulated. The archived C# `ReadWaveIn()` binned-wave loader is itself commented out and has not been fabricated in Python.
