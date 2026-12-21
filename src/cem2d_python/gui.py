@@ -22,7 +22,6 @@ class CEM2DApp(ttk.Frame):
         self._worker = None
         self._events = queue.Queue(maxsize=3)
         self._stop_requested = threading.Event()
-        self._frame_ack = threading.Event()
         self._poll_id = None
         self._tick_after_id = None
         self.water_config = self.last_mode = None
@@ -278,9 +277,13 @@ class CEM2DApp(ttk.Frame):
                 s.StopAfter = s.counter + count - 1
             start_day = s.counter
             self.target_iteration = start_day + count
-            self._events = queue.Queue(maxsize=3)
+            # Bound preview memory independently of the run duration.
+            # A typical small grid can retain hundreds of frames; large
+            # grids retain fewer to avoid exhausting desktop RAM.
+            cells = max(1, s.xmax * s.ymax)
+            max_frames = max(4, min(192, 48_000_000 // (cells * 32)))
+            self._events = queue.Queue(maxsize=max_frames)
             self._stop_requested = threading.Event()
-            self._frame_ack = threading.Event()
             self.running = True
             self._busy(True)
             self.status.set(
@@ -299,7 +302,7 @@ class CEM2DApp(ttk.Frame):
             messagebox.showerror("Invalid settings", str(exc))
 
     def _publish(self, event):
-        """Bounded worker-to-UI event queue; the worker awaits each displayed frame."""
+        """Nonblocking preview queue; never wait for Tk while advancing physics."""
         while True:
             try:
                 self._events.put_nowait(event)
@@ -329,17 +332,12 @@ class CEM2DApp(ttk.Frame):
                 if not proceed and state.counter < target:
                     reason = "stopped early"
                     break
-                # Show each requested completed-day frame before advancing.
-                # The GUI acknowledges the snapshot after drawing it. This
-                # prevents short/fast runs jumping directly to their result.
-                # Only one bounded snapshot is held at a time.
+                # Record each requested day without slowing the scientific
+                # worker or changing clock-dependent stochastic forcing.
+                # The UI plays these true model states at a readable speed.
                 if (state.counter < target
                         and (state.counter - start_day) % display_every == 0):
-                    self._frame_ack.clear()
                     self._publish(("frame", self._capture_frame(state)))
-                    while not self._frame_ack.wait(0.05):
-                        if self._stop_requested.is_set():
-                            break
                 if not proceed:
                     break
             self._publish(("done", reason, self._capture_frame(state)))
@@ -347,58 +345,54 @@ class CEM2DApp(ttk.Frame):
             self._publish(("error", str(exc)))
 
     def _poll_simulation(self):
-        """Read worker snapshots on Tk's thread and update the live map."""
+        """Present one actual numerical snapshot per GUI tick, in time order."""
         self._poll_id = None
-        latest = None
-        outcome = None
-        while True:
-            try:
-                event = self._events.get_nowait()
-            except queue.Empty:
-                break
-            if event[0] == "frame":
-                latest = event[1]
-            else:
-                outcome = event
-                if event[0] == "done":
-                    latest = event[2]
+        try:
+            event = self._events.get_nowait()
+        except queue.Empty:
+            event = None
 
-        if latest is not None:
-            self._frame = latest
-            self._update_progress()
-            self.water_status.set(
-                f"Water level {latest['water_level']:.3f} m")
-            self.view_state.set(f"LIVE  ·  DAY {latest['counter']:,}")
-            self.draw()
-            self._frame_ack.set()
-            if self._stop_requested.is_set() and outcome is None:
-                self.status.set("Pausing after the current model step...")
-                self.view_state.set("PAUSING")
-            elif outcome is None:
-                self.status.set(
-                    f"Running | day {latest['counter']}/{self.target_iteration}")
+        if event is not None:
+            event_type = event[0]
+            if event_type in ("frame", "done"):
+                latest = event[1] if event_type == "frame" else event[2]
+                self._frame = latest
+                self._update_progress()
+                self.water_status.set(
+                    f"Water level {latest['water_level']:.3f} m")
+                self.view_state.set(f"DAY {latest['counter']:,}  ·  ANIMATING")
+                self.draw()
+                if event_type == "frame":
+                    if self._stop_requested.is_set():
+                        self.status.set("Finishing the current day...")
+                        self.view_state.set("PAUSING")
+                    else:
+                        self.status.set(
+                            f"Displaying day {latest['counter']}/{self.target_iteration}")
 
-        if outcome is not None:
-            self.running = False
-            self._busy(False)
-            if outcome[0] == "error":
-                self.status.set("Simulation stopped with an error")
-                self.view_state.set("STOPPED")
-                messagebox.showerror("Simulation stopped", outcome[1])
-            else:
-                reason = outcome[1]
-                progress = self._frame["counter"] if self._frame else 0
-                if reason == "completed":
-                    self.status.set(f"Completed | day {progress}")
-                    self.view_state.set(f"COMPLETE  ·  DAY {progress:,}")
-                elif reason == "paused":
-                    self.status.set(f"Paused | day {progress}")
-                    self.view_state.set(f"PAUSED  ·  DAY {progress:,}")
+            if event_type in ("done", "error"):
+                self.running = False
+                self._busy(False)
+                if event_type == "error":
+                    self.status.set("Simulation stopped with an error")
+                    self.view_state.set("STOPPED")
+                    messagebox.showerror("Simulation stopped", event[1])
                 else:
-                    self.status.set(f"Stopped early | day {progress}")
-                    self.view_state.set(f"STOPPED  ·  DAY {progress:,}")
+                    reason = event[1]
+                    progress = self._frame["counter"] if self._frame else 0
+                    if reason == "completed":
+                        self.status.set(f"Completed | day {progress}")
+                        self.view_state.set(f"COMPLETE  ·  DAY {progress:,}")
+                    elif reason == "paused":
+                        self.status.set(f"Paused | day {progress}")
+                        self.view_state.set(f"PAUSED  ·  DAY {progress:,}")
+                    else:
+                        self.status.set(f"Stopped early | day {progress}")
+                        self.view_state.set(f"STOPPED  ·  DAY {progress:,}")
+
         if self.running:
-            # About eight readable frames per second, even for very fast steps.
+            # At most eight redraws per second; the numerical worker is never
+            # deliberately slowed for visualization.
             self._poll_id = self.after(120, self._poll_simulation)
 
     def pause(self):
@@ -407,13 +401,24 @@ class CEM2DApp(ttk.Frame):
             self._stop_requested.set()
             self.status.set("Pausing after the current model step...")
             self.view_state.set("PAUSING")
+            # Discard obsolete previews on explicit Pause; retain the latest
+            # final event if the worker has already completed.
+            last_terminal = None
+            while True:
+                try:
+                    pending = self._events.get_nowait()
+                except queue.Empty:
+                    break
+                if pending[0] in ("done", "error"):
+                    last_terminal = pending
+            if last_terminal is not None:
+                self._events.put_nowait(last_terminal)
         elif self.state is not None:
             count = self._frame["counter"] if self._frame else self.state.counter
             self.status.set(f"Paused | day {count}")
 
     def close(self):
         self._stop_requested.set()
-        self._frame_ack.set()
         if self._poll_id is not None:
             self.after_cancel(self._poll_id)
         self.master.destroy()
