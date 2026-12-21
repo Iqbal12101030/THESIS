@@ -591,7 +591,7 @@ class CEM2DApp(ttk.Frame):
         pw = w-x0-(195 if self.show_colorbar.get() else 23)
         ph = h-y0-92
         c.create_text(x0+pw/2, 27,
-            text=f"Coastal terrain  |  {frame[\'counter\']:,} simulation steps",
+            text=f"Coastal terrain  |  {frame['counter']:,} simulation steps",
             fill="#233750", font=("Segoe UI", 14, "bold"))
         self._raster(x0,y0,pw,ph,z,bottom,top)
         if self.show_initial.get():
