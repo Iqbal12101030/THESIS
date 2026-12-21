@@ -49,7 +49,10 @@ def build(app):
     scroll_shell.pack(fill="both", expand=True)
     scroll = tk.Canvas(scroll_shell, bg="#f3f6fa", borderwidth=0,
                        highlightthickness=0, width=319)
-    scrollbar = ttk.Scrollbar(scroll_shell, orient="vertical", command=scroll.yview)
+    # A restrained, wider scrollbar: muted blue handle on a pale track.
+    scrollbar = ttk.Scrollbar(scroll_shell, orient="vertical",
+                              style="Coastal.Vertical.TScrollbar",
+                              command=scroll.yview)
     scroll.configure(yscrollcommand=scrollbar.set)
     scrollbar.pack(side="right", fill="y")
     scroll.pack(side="left", fill="both", expand=True)
@@ -67,6 +70,9 @@ def build(app):
 
     def bind_wheel(widget):
         widget.bind("<MouseWheel>", wheel, add="+")
+        # Tk on Linux generates button-4/5 rather than MouseWheel events.
+        widget.bind("<Button-4>", lambda event: scroll.yview_scroll(-1, "units"), add="+")
+        widget.bind("<Button-5>", lambda event: scroll.yview_scroll(1, "units"), add="+")
         for child in widget.winfo_children():
             bind_wheel(child)
 
@@ -82,6 +88,29 @@ def build(app):
         ttk.Entry(panel, textvariable=variable, width=16).grid(
             row=row, column=1, sticky="ew", pady=4)
 
+    def option(parent, row, label, variable, command=None):
+        """An explicit checkmark instead of the platform-dependent X indicator."""
+        control = tk.Checkbutton(
+            parent, variable=variable, indicatoron=False, anchor="w",
+            bd=0, relief="flat", highlightthickness=1,
+            highlightbackground="#cfdce6", highlightcolor="#247296",
+            font=("Segoe UI", 9), padx=9, pady=5, cursor="hand2",
+            command=command)
+        control.grid(row=row, column=0, columnspan=2, sticky="ew", pady=3)
+
+        def refresh(*_):
+            selected = variable.get()
+            control.configure(
+                text=("✓  " if selected else "○  ") + label,
+                bg="#dfedf5" if selected else "#edf2f6",
+                fg="#174e70" if selected else "#4f6175",
+                activebackground="#d0e5f1",
+                activeforeground="#174e70",
+                selectcolor="#dfedf5")
+        variable.trace_add("write", refresh)
+        refresh()
+        return control
+
     terrain = group("Input & simulation")
     ttk.Label(terrain, text="Elevation grid (100 m ASCII)",
               style="Field.TLabel").grid(row=0, column=0, columnspan=2, sticky="w")
@@ -96,7 +125,10 @@ def build(app):
     ttk.Combobox(terrain, textvariable=app.profile, state="readonly",
                  values=("Original executable", "Archived source")).grid(
         row=4, column=0, columnspan=2, sticky="ew", pady=(3, 6))
-    field(terrain, 5, "Updates", app.steps)
+    field(terrain, 5, "Simulation steps", app.steps)
+    ttk.Label(terrain, text="Number of model time steps to run",
+              style="Hint.TLabel", wraplength=275).grid(
+                  row=6, column=0, columnspan=2, sticky="w", pady=(0, 2))
 
     waves = group("Wave conditions")
     ttk.Label(waves, text="Forcing mode", style="Field.TLabel").grid(
@@ -118,26 +150,20 @@ def build(app):
         row=8, column=1, sticky="e")
 
     water = group("Water levels")
-    ttk.Checkbutton(water, text="Tides", variable=app.do_tides).grid(
-        row=0, column=0, columnspan=2, sticky="w", pady=(0, 3))
+    option(water, 0, "Include tides", app.do_tides)
     field(water, 1, "Min. tide (m)", app.low_tide)
     field(water, 2, "Tidal range (m)", app.tidal_range)
-    ttk.Checkbutton(water, text="Sea-level rise", variable=app.do_slr).grid(
-        row=3, column=0, columnspan=2, sticky="w", pady=(8, 3))
+    option(water, 3, "Include sea-level rise", app.do_slr)
     field(water, 4, "SLR (m)", app.slr)
     field(water, 5, "Years", app.slr_years)
-    ttk.Checkbutton(water, text="Yearly stepped SLR",
-                    variable=app.step_slr).grid(
-                        row=6, column=0, columnspan=2, sticky="w", pady=(5, 0))
+    option(water, 6, "Apply SLR in yearly steps", app.step_slr)
 
     display = group("Map layers")
     for row, (label, variable) in enumerate((
         ("Initial coastline", app.show_initial),
         ("Current waterline", app.show_current),
         ("Focus on coast", app.focus),
-        ("Elevation scales", app.show_colorbar))):
-        ttk.Checkbutton(display, text=label, variable=variable,
-                        command=app.draw).grid(
-                            row=row, column=0, columnspan=2, sticky="w", pady=2)
+        ("Elevation color scales", app.show_colorbar))):
+        option(display, row, label, variable, app.draw)
 
     bind_wheel(form)
