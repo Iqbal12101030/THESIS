@@ -87,6 +87,8 @@ def build(app):
               style="Field.TLabel").grid(row=0, column=0, columnspan=2, sticky="w")
     ttk.Entry(terrain, textvariable=app.dem_path).grid(
         row=1, column=0, columnspan=2, sticky="ew", pady=(4, 3))
+    ttk.Button(terrain, text="Example DEM", command=app.load_example).grid(
+        row=2, column=0, sticky="w", pady=(0, 6))
     ttk.Button(terrain, text="Browse...", command=app.browse).grid(
         row=2, column=1, sticky="e", pady=(0, 6))
     ttk.Label(terrain, text="Numerical reference", style="Field.TLabel").grid(
