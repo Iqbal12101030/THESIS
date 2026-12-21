@@ -474,7 +474,7 @@ def determine_sed_transport(s):
             if do_flux:
                 sed_trans(i, used, max_t, s.WaveAngle, s.Period, s.OffShoreWvHt,
                           s.TimeStepValue, s.Angle_1, s.VolumeAcrossBorder,
-                          k_break=0.5 if s.reference_version == "executable" else 0.4)
+                          k_break=0.5 if getattr(s, "reference_version", "archive") == "executable" else 0.4)
     direction[0] = direction[1]
     direction[s.TotalBeachCells - 1] = direction[s.TotalBeachCells - 2]
 
@@ -629,7 +629,7 @@ def _landslide_cell(s, x, y):
 # Slope relaxation
 def oops_im_landsliding(s):
     """Slope relaxation"""
-    interval = 50 if s.reference_version == "executable" else 10
+    interval = 50 if getattr(s, "reference_version", "archive") == "executable" else 10
     if s.counter % interval == 0:
         for repeat in range(2):
             for x in range(2, s.pbEnd - 2):
