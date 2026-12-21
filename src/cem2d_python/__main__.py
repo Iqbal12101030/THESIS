@@ -12,6 +12,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dem", help="Complete ESRI ASCII DEM with 100 m cells")
     parser.add_argument("--steps", type=int, required=True, help="Number of morphology updates")
+    parser.add_argument("--executable-reference", action="store_true",
+                        help="Use the decompiled CEM2D.exe physics/RNG revision instead of archived 2019 source")
     parser.add_argument("--height", type=float, help="Offshore wave height (m)")
     parser.add_argument("--period", type=float, help="Wave period (s)")
     parser.add_argument("--angle", type=float, help="Fixed offshore wave angle (degrees)")
@@ -70,6 +72,7 @@ def main(argv=None):
     if float(header["cellsize"]) != 100:
         parser.error("The archived CEM2D default requires 100 m cells")
     s = model.create_state(len(dem), len(dem[0]))
+    s.reference_version = "executable" if args.executable_reference else "archive"
     s.StopAfter = args.steps - 1
     if args.wave_file:
         s.WaveIn, s.wave_filename = 2, args.wave_file
@@ -97,7 +100,7 @@ def main(argv=None):
             seeds = [int(v) for v in Path(args.csharp_ticks).read_text().replace(",", " ").split()]
             if not seeds:
                 raise ValueError("C# seed log is empty")
-            replay = SeedReplay(seeds)
+            replay = SeedReplay(seeds, executable=args.executable_reference)
             def draw():
                 try:
                     return replay()
@@ -106,11 +109,13 @@ def main(argv=None):
         except (OSError, ValueError) as exc:
             parser.error(f"Invalid --csharp-ticks input: {exc}")
     elif args.seed is None:
-        draw = model.rand_zero_to_one
+        draw = (model.rand_zero_to_one_executable if args.executable_reference
+                else model.rand_zero_to_one)
     else:
         # Opt-in testing mode only: Python's RNG does not reproduce .NET seeds.
         rng = random.Random(args.seed)
-        draw = lambda: rng.randrange(1, 1001) / 1000.0
+        draw = (lambda: rng.randrange(0, 101) / 100.0) if args.executable_reference else (
+            lambda: rng.randrange(1, 1001) / 1000.0)
 
     forcing_rows = []
     def recorder(event, state):
