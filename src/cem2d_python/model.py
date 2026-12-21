@@ -22,9 +22,13 @@ G = struct.unpack("f", struct.pack("f", 9.81))[0]
 # ==========================================================================
 
 # Domain and model parameters
-def create_state(xmax, ymax, cell_width=100, initial_depth=10, init_beach=25):
+def create_state(xmax, ymax, cell_width=100, initial_depth=10, init_beach=25,
+                 reference_version="archive"):
     """Domain and model parameters"""
     from types import SimpleNamespace
+    if reference_version not in ("archive", "executable"):
+        raise ValueError("Reference version must be 'archive' or 'executable'")
+    executable = reference_version == "executable"
     if xmax < 6 or ymax < 5:
         raise ValueError("Grid is too small for CEM2D boundary/search routines")
     s = SimpleNamespace(xmax=xmax, ymax=ymax, pbEnd=2*xmax,
@@ -42,21 +46,27 @@ def create_state(xmax, ymax, cell_width=100, initial_depth=10, init_beach=25):
                         NumSources=0, ColumnSources=0, NumSinks=0,
                         ColumnSinks=0, HaveSinks=0, Sinkiness=0.0,
                         Depth=0.0, Distance=0.0, Yintercept=0.0, DepthEffective=0.0,
-                        TimeStepValue=1, WaveAngle=0.0, Period=8.0, OffShoreWvHt=1.7,
-                        WaveIn=3, coastrotation=0.0, Duration=1.0, Asym=0.0,
+                        TimeStepValue=1, WaveAngle=0.0,
+                        Period=12.0 if executable else 8.0,
+                        OffShoreWvHt=0.5 if executable else 1.7,
+                        WaveIn=0 if executable else 3, coastrotation=0.0, Duration=1.0, Asym=0.0,
                         Highness=0.0, waveperiodchange=1.0, waveheightchange=1.0,
                         WaveAngleIn=0.0, WavePeriodIn=0.0, WaveHeightIn=0.0,
                         Wavecount=0, realWave_Split=[], realWave_Content="",
                         readwavename="", wave_filename="",
-                        manual_angle=0.0, manual_period=8.0, manual_height=1.7,
+                        manual_angle=45.0 if executable else 0.0,
+                        manual_period=7.3 if executable else 8.0,
+                        manual_height=0.9 if executable else 1.7,
                         DoTides=0, DoSLR=0, WLCount=-1, WLArray=[],
                         SLRCount=-1, SLRArray=[], SLR=0.0, SLRrate=0,
-                        HighWaterHeight=0.0, reference_version="archive",
+                        HighWaterHeight=0.0, reference_version=reference_version,
                         FindStart=0, FindRockStart=0,
                         FindCellError=5, StopAfter=0.0, seed=1,
                         cycle=0.0, time_factor=1.0, save_time=0.0,
                         saveinterval=1000.0, hit=0, TotalSediment=0.0,
-                        wavesavename="", StartFromFile="y", Wavedata="y", SaveDEM=1,
+                        wavesavename="OUTPUT_FILES/Wavedata.out" if executable else "",
+                        StartFromFile="y", Wavedata="n" if executable else "y",
+                        SaveDEM=1,
                         SaveFrequency=3650, StartSavingAt=0, SaveImage=1,
                         Vol_Wet=0.0, Cells_Wet=0.0, Vol_Dry=0.0, Cells_Dry=0.0,
                         Start_Vol_Wet=0.0, Start_Cells_Wet=0.0,
