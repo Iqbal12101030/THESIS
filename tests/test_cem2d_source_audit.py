@@ -7,7 +7,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import ExitStack, redirect_stdout
+from unittest.mock import patch
 
 from test_cem2d_core import ROOT, m
 from test_cem2d_supporting import sample_dem
@@ -17,6 +18,61 @@ from tools.validate_csharp_waves import check_forcing, read_executed_csharp_wave
 
 
 class SourceAuditTests(unittest.TestCase):
+    def test_reference_domain_parameter_defaults(self):
+        # Original, explicitly documented active C# domain constants.
+        for profile in ("archive", "executable"):
+            with self.subTest(profile=profile):
+                s = m.create_state(12, 12, reference_version=profile)
+                actual = (
+                    s.CellWidth, s.InitialDepth, s.InitBeach,
+                    s.DepthShoreface, s.ShelfSlope, s.ShorefaceSlope,
+                    s.WDThreshold, s.MaxDist, s.ShadowStepDistance,
+                    s.TimeStepValue, s.FindCellError, s.TimeToSweepFullBeach,
+                    s.LookDist, s.CritBWidth, s.OWMinDepth,
+                    s.OverwashLimit, s.Duration,
+                )
+                expected = (100, 10, 25, 10, 0.1, 0.01, 0.005,
+                            50, 0.2, 1, 5, 50, 10, 350.0, 0.01, 60.0, 1.0)
+                self.assertEqual(actual, expected)
+                self.assertEqual(s.pbEnd, 2 * s.xmax)
+                self.assertEqual((s.xDisplayStart, s.xDisplayEnd),
+                                 (s.xmax // 2, 3 * s.xmax // 2))
+
+    def test_baseline_morphology_pipeline_order_on_real_dem(self):
+        source = ROOT / "data/cem2d-quickstart/DEM_Example.txt.gz"
+        with tempfile.TemporaryDirectory() as directory:
+            dem_file = Path(directory) / "DEM_Example.txt"
+            with gzip.open(source, "rb") as compressed:
+                dem_file.write_bytes(compressed.read())
+            dem, _ = io.read_dem(dem_file)
+        state = m.create_state(53, 200, reference_version="executable")
+        state.WaveIn = 3
+        state.manual_height, state.manual_period, state.manual_angle = 0.9, 7.3, 45
+        state.StopAfter = 0
+        m.load_dem(state, dem)
+        order = (
+            "periodic_boundary_copy", "zero_vars", "find_beach_cells",
+            "shadow_sweep", "determine_angles", "determine_sed_transport",
+            "flow_in_cell", "fix_flow", "find_average_shoreface",
+            "transport_sediment_sweep", "volume_recal",
+            "oops_im_landsliding",
+        )
+        observed = []
+        with ExitStack() as stack:
+            for name in order:
+                original = getattr(m, name)
+                def traced(*args, _original=original, _name=name, **kwargs):
+                    observed.append(_name)
+                    return _original(*args, **kwargs)
+                stack.enter_context(patch.object(m, name, side_effect=traced))
+            m.advance_wave_cycle(state, draw=lambda: 0.75)
+        self.assertEqual(state.counter, 1)
+        for name in order:
+            self.assertIn(name, observed, "Missing active scientific step: " + name)
+        for previous, following in zip(order, order[1:]):
+            self.assertLess(observed.index(previous), observed.index(following),
+                            (previous, following, observed))
+
     def test_reject_nonfinite_dem(self):
         with tempfile.TemporaryDirectory() as tmp:
             for invalid in ("nan", "inf", "-inf", "-9999"):
