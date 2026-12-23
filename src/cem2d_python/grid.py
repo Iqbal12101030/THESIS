@@ -853,7 +853,7 @@ def find_next_tide_cell(s, x, y, z):
                 getOut = 0
     elif s.X[z - a] < s.X[z]:
         getOut = 0
-        while getOut == 0  and  (x + b < pbEnd - 1):
+        while getOut == 0  and  (x + b < s.pbEnd - 1):
             if _grid_at(s.AboveWater, x, y + b) == 1:
                 s.NextX = x
                 s.NextY = y + b
