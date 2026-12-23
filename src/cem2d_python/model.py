@@ -94,7 +94,7 @@ def load_dem(s, dem):
             s.Yintercept = y + s.Distance/s.CellWidth
             s.DepthShelf[x][y] = max(s.Depth, s.DepthShoreface)
     s.maxDomainDepth = s.DepthShelf[s.xDisplayEnd-1][s.ymax-1]
-    for y in range(s.ymax-1, -1, -1):
+    for y in range(s.ymax-1, -1, -1):  # range(start, stop, step) , s.ymax= Last row number, This code basically takes each row by row from last to first
         for x in range(s.xDisplayStart, s.xDisplayEnd):
             elevation = dem[x-s.xDisplayStart][y]
             if elevation > 0:
@@ -109,10 +109,10 @@ def load_dem(s, dem):
                       if s.autorestart == 1 else "OUTPUT_FILES/wavedata.out")
     for y in range(s.ymax-1, -1, -1):
         for x in range(s.xDisplayStart, s.xDisplayEnd):
-            s.DepthShelfMaterial[x][y] = s.DepthShelf[x][y]-s.WaterDepth0[x][y]
+            s.DepthShelfMaterial[x][y] = s.DepthShelf[x][y]-s.WaterDepth0[x][y]   # sand below sea level = floor depth − water depth
             s.TElevationCS[x][y] = s.DepthShelfMaterial[x][y]+s.Elevation[x][y]
-            s.TElevationDomain[x][y] = s.TElevationCS[x][y]+s.DomainDepthCS[x][y]
-            s.Volume[x][y] = s.TElevationCS[x][y]*s.CellWidth*s.CellWidth
+            s.TElevationDomain[x][y] = s.TElevationCS[x][y]+s.DomainDepthCS[x][y]  # 
+            s.Volume[x][y] = s.TElevationCS[x][y]*s.CellWidth*s.CellWidth  # volume = thickness × length × width
             s.AboveWater[x][y] = int(s.TElevationDomain[x][y] >=
                                     s.WaterLevel+s.maxDomainDepth+s.WDThreshold)
     periodic_boundary_copy(s)
