@@ -31,7 +31,7 @@ def create_state(xmax, ymax, cell_width=100, initial_depth=10, init_beach=25,
     executable = reference_version == "executable"
     if xmax < 6 or ymax < 5:
         raise ValueError("Grid is too small for CEM2D boundary/search routines")
-    s = SimpleNamespace(xmax=xmax, ymax=ymax, pbEnd=2*xmax,
+    s = SimpleNamespace(xmax=xmax, ymax=ymax, pbEnd=2*xmax,   #  pbEnd = periodic boundary end which means width of 2*map in column number
                         xDisplayStart=xmax//2, xDisplayEnd=(3*xmax)//2,
                         MaxBeachLength=xmax*ymax, CellWidth=cell_width,
                         InitialDepth=initial_depth, InitBeach=init_beach,
@@ -111,7 +111,7 @@ def load_dem(s, dem):
         for x in range(s.xDisplayStart, s.xDisplayEnd):
             s.DepthShelfMaterial[x][y] = s.DepthShelf[x][y]-s.WaterDepth0[x][y]   # sand below sea level = floor depth − water depth
             s.TElevationCS[x][y] = s.DepthShelfMaterial[x][y]+s.Elevation[x][y]
-            s.TElevationDomain[x][y] = s.TElevationCS[x][y]+s.DomainDepthCS[x][y]  # 
+            s.TElevationDomain[x][y] = s.TElevationCS[x][y]+s.DomainDepthCS[x][y]  # height of top surface = sand thickness + floor height
             s.Volume[x][y] = s.TElevationCS[x][y]*s.CellWidth*s.CellWidth  # volume = thickness × length × width
             s.AboveWater[x][y] = int(s.TElevationDomain[x][y] >=
                                     s.WaterLevel+s.maxDomainDepth+s.WDThreshold)
@@ -122,7 +122,7 @@ def load_dem(s, dem):
 
 
 # Periodic boundary conditions
-def periodic_boundary_copy(s):
+def periodic_boundary_copy(s):  #  53–78 is copied into 0–25, and 26–52 into 79–105. The source stays unchanged.
     """Periodic boundary conditions"""
     names = ("AllRock", "TypeOfRock", "PercentFullSand", "PercentFullRock",
              "AboveTideOLD", "AboveWater", "ShorelineCell", "Linear_Shoreline",
