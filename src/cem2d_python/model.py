@@ -428,11 +428,11 @@ def sed_trans(i, shore_angle, max_t, wave_angle, period, offshore_wave_height,
     if angle_deep > 0.995 * PI / 2.0 or angle_deep < -0.995 * PI / 2.0:
         return
 
-    c_deep = G * period / (2.0 * PI)
-    l_deep = c_deep * period
+    c_deep = G * period / (2.0 * PI)  # c_deep = speed of wave at sea side of the wave
+    l_deep = c_deep * period  #  Wavelength of the wave at sea side. Distance = speed × time.
     while True:
         wave_length = l_deep * _raise_positive(math.tanh(_raise_positive(
-            _raise_positive(2.0 * PI / period, 2) * depth / G, 0.75)), 2.0 / 3.0)
+            _raise_positive(2.0 * PI / period, 2) * depth / G, 0.75)), 2.0 / 3.0)  # Wavelength of that same wave at beach side at desired depth.
         c = wave_length / period
         kh = 2 * PI * depth / wave_length
         n = 0.5 * (1 + 2.0 * kh / math.sinh(2.0 * kh))
