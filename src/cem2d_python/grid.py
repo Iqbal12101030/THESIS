@@ -29,16 +29,16 @@ def zero_vars(s):
 
 def find_beach_cells(s, x_start):
     """Find beach cells"""
-    ystart = s.ymax - 1
+    ystart = s.ymax - 1  #   stand far out at sea in column 1 and walk toward land until you touch it
     while _grid_at(s.AboveWater, x_start, ystart) == 0:
         ystart -= 1
     s.X[0], s.Y[0] = x_start, ystart
     s.XBehind[0], s.YBehind[0] = s.X[0], s.Y[0]
-    while _grid_at(s.AboveWater, x_start + 1, ystart) == 0:
+    while _grid_at(s.AboveWater, x_start + 1, ystart) == 0:  # do the same in column 2
         ystart -= 1
     s.X[1], s.Y[1] = x_start + 1, ystart
     s.XBehind[1], s.YBehind[1] = s.X[0], s.Y[0]
-    z = 1
+    z = 1  #  from then on, look only at the neighbours of the last point to find the next one. Repeat until the right edge.
     while s.X[z] < s.pbEnd - 1 and z < s.MaxBeachLength - 1:
         z += 1
         s.NextX = s.NextY = s.BehindX = s.BehindY = -2
