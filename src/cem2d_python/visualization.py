@@ -23,13 +23,26 @@ def elevation_matrix(state):
             for x in range(state.xDisplayStart, state.xDisplayEnd)]
 
 
-def range_for_elevations(elevation):
-    values = [v for col in elevation for v in col if math.isfinite(v)]
+def range_for_elevations(elevation, bottom=0, top=None):
+    """Color limits (seabed, land) from the DEM rows bottom:top.
+
+    Each side ends at its 98th percentile of depth or height, so a few extreme
+    cells, such as a boundary row, cannot flatten the rest of the map. Cells
+    beyond a limit take the end color. Sides split at the fixed datum z=0.
+    """
+    values = [v for col in elevation for v in col[bottom:top]
+              if math.isfinite(v)]
     if not values:
         raise ValueError("DEM has no finite elevation values")
-    # Split water and land at the fixed input datum (z=0), not a wave height
-    # or instantaneous sea level. Keep one palette for each material region.
-    return min(0.0, min(values)), max(0.0, max(values))
+
+    def limit(sizes):
+        if not sizes:
+            return 0.0
+        sizes.sort()
+        return sizes[math.ceil(0.98 * len(sizes)) - 1] or sizes[-1]
+
+    return (-limit([-v for v in values if v < 0]),
+            limit([v for v in values if v >= 0]))
 
 
 def _interpolate(stops, fraction):

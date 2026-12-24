@@ -40,6 +40,20 @@ class CoastalVisualizationTests(unittest.TestCase):
         self.assertNotEqual(v.color_for_elevation(-0.01, *limits),
                             v.color_for_elevation(0, *limits))
 
+    def test_color_limits_follow_displayed_terrain_not_extreme_rows(self):
+        column = [2000.0] + [float(z) for z in range(140, -60, -1)] + [-1000.0]
+        dem = [column] * 5
+        low, high = v.range_for_elevations(dem)
+        self.assertTrue(-60 <= low <= -55 and 135 <= high <= 140, (low, high))
+        low, high = v.range_for_elevations(dem, 121, 161)
+        self.assertTrue(-19 <= low <= -18 and 19 <= high <= 20, (low, high))
+        self.assertNotEqual(v.color_for_elevation(1, low, high),
+                            v.color_for_elevation(10, low, high))
+        # Uniform, one-sided and mostly zero terrain remain drawable.
+        self.assertEqual(v.range_for_elevations([[3.0, 3.0]]), (0.0, 3.0))
+        self.assertEqual(v.range_for_elevations([[0.0] * 99 + [4.0]]),
+                         (0.0, 4.0))
+
     def test_land_palette_is_not_reclassified_by_wave_height_or_sea_level(self):
         z = 0.4
         limits = (-10.0, 5.0)
