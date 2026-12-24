@@ -202,7 +202,6 @@ class CEM2DApp(ttk.Frame):
         self._frame = self._capture_frame(s)
         self.initial = self._frame["elevation"]
         self.initial_coast = viz.sea_connected_waterline(self.initial, 0.0)
-        self.palette = viz.range_for_elevations(self.initial)
 
     @staticmethod
     def _capture_frame(state):
@@ -532,6 +531,13 @@ class CEM2DApp(ttk.Frame):
         if land_count:
             regions.append(("land", land_sum / land_count))
         regions.sort(key=lambda item: -item[1])
+        shown = [z for column in elevation for z in column[bottom:top]]
+
+        def label(value):
+            sign = ("≤ " if value < 0 and min(shown) < value else
+                    "≥ " if value > 0 and max(shown) > value else "")
+            return f"{sign}{value:,.1f}"
+
         n = min(150, max(48, int((height - 80) / 2)))
         for index, (kind, _) in enumerate(regions):
             if len(regions) == 1:
@@ -563,10 +569,10 @@ class CEM2DApp(ttk.Frame):
                                    tags=(tag,))
             c.create_rectangle(x0, y, x0 + 16, y + n, outline="#71869b",
                                tags=(tag,))
-            c.create_text(x0 + 23, y + 1, text=f"{start:,.1f}",
+            c.create_text(x0 + 23, y + 1, text=label(start),
                           anchor="w", fill="#3a5165",
                           font=("Segoe UI", 9), tags=(tag,))
-            c.create_text(x0 + 23, y + n - 1, text=f"{end:,.1f}",
+            c.create_text(x0 + 23, y + n - 1, text=label(end),
                           anchor="w", fill="#3a5165",
                           font=("Segoe UI", 9), tags=(tag,))
 
@@ -607,6 +613,11 @@ class CEM2DApp(ttk.Frame):
         bottom, top = viz.shoreline_window(s.ymax, self.initial_coast,
                                            current, focus=self.focus.get())
         bottom, top = int(bottom), int(top)
+        # Limits come from the initial DEM, so colors stay comparable in time.
+        first, last = viz.shoreline_window(s.ymax, self.initial_coast,
+                                           focus=self.focus.get())
+        self.palette = viz.range_for_elevations(self.initial,
+                                                int(first), int(last))
         x0,y0 = 95,58
         pw = w-x0-(195 if self.show_colorbar.get() else 23)
         ph = h-y0-92

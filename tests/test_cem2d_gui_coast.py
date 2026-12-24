@@ -137,6 +137,11 @@ app.draw()
 assert app.state is not None and len(app.dem) > 12
 assert app.dem_path.get().endswith(".txt.gz")
 assert app.plot is not None
+# Colors must fit the terrain shown, not the example's 2000 m boundary row.
+assert 100 < app.palette[1] <= 140, app.palette
+app.focus.set(True)
+app.draw()
+assert 10 < app.palette[1] <= 25, app.palette
 root.destroy()
 '''
             process = subprocess.run(
