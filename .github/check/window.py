@@ -13,18 +13,23 @@ def close(title,wait):
         time.sleep(.2)
 res={}
 t=threading.Thread(target=lambda:res.update(r=close('Elevation grid',20)));t.start()
-p=gui.file_dialog('dem');t.join();note('dialog',f'closed={res} returned={p!r}')
-note('browser',gui._browser())
+p=gui.file_dialog('dem');t.join();
+
 app=gui.App();main=threading.Thread(target=app.serve);main.start()
 seen=[];h=app._handler
 t0=time.time();gui.open_window(app.url)
 while not app._viewers and time.time()-t0<60:time.sleep(.1)
-note('connected',f'viewers={app._viewers} after {time.time()-t0:.1f}s')
+
 app.session.load({'dem_path':str(gui.EXAMPLES/'DEM_Example.txt.gz')});app.session.run({'days':'10'})
 time.sleep(12)
 from PIL import ImageGrab
 ImageGrab.grab().save('shot.png')
+import base64,io
+for q in (60,45,30,20):
+    b=io.BytesIO();ImageGrab.grab().convert('RGB').resize((768,576)).save(b,'JPEG',quality=q);z=base64.b64encode(b.getvalue()).decode()
+    if len(z)<7*3900: break
+for i in range(0,min(len(z),7*3900),3900): note(f'img{i//3900}',z[i:i+3900])
 note('run',f'{app.session.phase} day {app.session.frame["counter"]} viewers={app._viewers}')
-note('window rect',close('BCEM',10));t0=time.time();main.join(20)
+close('BCEM',10);t0=time.time();main.join(20)
 note('closed',f'app stopped={not main.is_alive()} after {time.time()-t0:.1f}s')
 gui.os._exit(0 if not main.is_alive() and app._last_seen and res['r'] else 1)
