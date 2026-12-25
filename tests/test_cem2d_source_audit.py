@@ -11,8 +11,20 @@ from unittest.mock import patch
 from test_cem2d_core import ROOT, m
 from test_cem2d_supporting import sample_dem
 from cem2d_python import io
-from tools.probe_sweep_order import compute_first_update
-from tools.validate_csharp_waves import check_forcing, read_executed_csharp_waves
+
+
+def compute_first_update(dem, height, period, angle, sweep_draw):
+    s = m.create_state(len(dem), len(dem[0]))
+    m.load_dem(s, dem)
+    s.manual_height, s.manual_period, s.manual_angle = height, period, angle
+    s.StopAfter = 0
+    draws = iter((0.5, sweep_draw))  # The first draw is discarded, as in CEM2D.
+    m.advance_wave_cycle(s, draw=lambda: next(draws))
+    if s.counter != 1:
+        raise RuntimeError("First CEM2D update did not complete")
+    return [s.TElevationDomain[x][y]
+            for y in range(s.ymax - 1, -1, -1)
+            for x in range(s.xDisplayStart, s.xDisplayEnd)]
 
 
 class SourceAuditTests(unittest.TestCase):
@@ -187,19 +199,6 @@ class SourceAuditTests(unittest.TestCase):
             reverse = compute_first_update(dem, 0.6, 8, 15, 0.25)
             self.assertEqual(len(forward), 53 * 200)
             self.assertLess(max(abs(a - b) for a, b in zip(forward, reverse)), 1e-8)
-
-    def test_original_csharp_wave_log_is_normalized(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "wavedata.out"
-            path.write_text(f"{15 * 3.141592654 / 180} 8 0.6\n"
-                            "-15 8 0.6\n-10 9 0.7\n")
-            records = read_executed_csharp_waves(path)
-            self.assertAlmostEqual(records[0][0], 15.0)
-            self.assertEqual(records[1], (15.0, 8.0, 0.6))
-            self.assertEqual(check_forcing(records, 15, 8, 0.6)[0], 3)
-            self.assertEqual(len(check_forcing(records, 15, 8, 0.6)[1]), 1)
-            path.write_text("0.261799387833333 8 0.6\n-15 8 0.6\n")
-            self.assertFalse(check_forcing(read_executed_csharp_waves(path), 15, 8, 0.6)[1])
 
 
 if __name__ == "__main__":

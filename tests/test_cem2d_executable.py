@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from test_cem2d_core import ROOT
 from test_cem2d_supporting import sample_dem
-from cem2d_python import model, runtime
+from cem2d_python import io, model, runtime
 
 
 class CompiledExecutableSourceTests(unittest.TestCase):
@@ -73,26 +73,34 @@ class CompiledExecutableSourceTests(unittest.TestCase):
             model.oops_im_landsliding(state)
             cell.assert_called()
 
-    def test_cli_binary_profile_and_checkpoint_runner_produce_same_final_dem(self):
+    def test_cli_matches_direct_model_run_for_both_profiles(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            dem, snapshots, output, ticks = (root / p for p in
-                                             ("dem.asc", "snapshots", "out.asc", "ticks.txt"))
-            sample_dem(dem)
-            ticks.write_text("100 101 102 103 104 105\n")
-            flags = ["--height", "0.9", "--period", "7.3", "--angle", "45",
-                     "--slr", "2", "--slr-years", "100", "--executable-reference",
-                     "--csharp-ticks", str(ticks)]
-            programs = [
-                [sys.executable, "tools/run_reference_checkpoints.py", str(dem),
-                 "--output-dir", str(snapshots), "--counters", "0,1,2", *flags],
-                [sys.executable, "-m", "src.cem2d_python", str(dem),
-                 "--steps", "3", "--output", str(output), *flags]]
-            for command in programs:
-                result = subprocess.run(command, cwd=ROOT, capture_output=True,
-                                        text=True, timeout=50)
-                self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual((snapshots / "Python_CSharp_2.asc").read_bytes(), output.read_bytes())
+            source, output, direct, ticks = (root / name for name in
+                                             ("dem.asc", "out.asc", "direct.asc", "ticks.txt"))
+            sample_dem(source)
+            seeds = [100, 101, 102, 103, 104, 105]
+            ticks.write_text(" ".join(map(str, seeds)))
+            dem, header = io.read_dem(source)
+            for profile, flags in (("archive", []), ("executable", ["--executable-reference"])):
+                with self.subTest(profile=profile):
+                    result = subprocess.run(
+                        [sys.executable, "-m", "src.cem2d_python", str(source),
+                         "--steps", "3", "--height", "0.9", "--period", "7.3",
+                         "--angle", "45", "--slr", "2", "--slr-years", "100",
+                         "--csharp-ticks", str(ticks), "--output", str(output), *flags],
+                        cwd=ROOT, capture_output=True, text=True, timeout=50)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    s = model.create_state(len(dem), len(dem[0]), reference_version=profile)
+                    s.WaveIn, s.DoSLR, s.StopAfter = 3, 1, 2
+                    s.manual_height, s.manual_period, s.manual_angle = 0.9, 7.3, 45
+                    model.configure_water_levels(s, slr=2, slr_years=100)
+                    model.load_dem(s, dem)
+                    draw = runtime.SeedReplay(seeds, executable=profile == "executable")
+                    for _ in range(3):
+                        model.advance_wave_cycle(s, draw=draw)
+                    io.write_dem(direct, s, header)
+                    self.assertEqual(direct.read_bytes(), output.read_bytes())
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Compile Python sources
-        run: python -m compileall -q src tools tests
+        run: python -m compileall -q src tests
       - name: Install GUI test dependencies
         run: sudo apt-get update -qq && sudo apt-get install -y xvfb xauth python3-tk
       - name: Verify Tk virtual display
