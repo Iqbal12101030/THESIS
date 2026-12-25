@@ -11,10 +11,10 @@ BCEM is a Python version of CEM2D (Leach et al., 2021).
 1. Install Python 3.12 with Tkinter.
 2. Download and extract this repository.
 3. Open **`Start_BCEM.bat`**.
-4. Select **Example DEM** or load your own elevation grid.
+4. Select **Browse** to choose an elevation grid, then **Load DEM**. An example is in `data/cem2d-quickstart`.
 5. Choose the simulation duration and map interval, then select **Run**.
 
-The display shows the initial and current shorelines. **Pause** finishes the current calculation safely. **Save DEM** exports the simulated grid.
+BCEM opens in its own Microsoft Edge window and works without internet. Closing the window stops BCEM. The map shows the initial and current shorelines, with distances in km. **Pause** finishes the current calculation safely. **Save DEM** exports the simulated grid.
 
 ## Input
 
@@ -24,13 +24,13 @@ The display shows the initial and current shorelines. **Pause** finishes the cur
 
 Export ArcGIS rasters using **Raster to ASCII** before loading them.
 
-## Optional performance packages
+## Optional package
 
 ```powershell
-py -3 -m pip install pillow pyproj
+py -3 -m pip install pyproj
 ```
 
-Pillow improves map rendering; pyproj enables optional geographic coordinate labels. Neither is required for numerical simulation.
+pyproj enables optional geographic coordinate labels. It is not required for numerical simulation.
 
 ## Tests
 

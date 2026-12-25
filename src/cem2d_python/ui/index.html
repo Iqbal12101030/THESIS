@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>BCEM</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230f2a3d'/%3E%3Cpath d='M0 9q4-4 8 0t8 0v4a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3z' fill='%23e9cf9b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <h1>BCEM</h1><p>Bangladesh Coastal Evolution Model</p>
+  <div id="phase" role="status">Starting</div>
+  <div id="day"></div>
+</header>
+<main>
+  <form id="settings" autocomplete="off">
+    <div class="scroll">
+      <fieldset>
+        <legend>Terrain</legend>
+        <label for="dem_path">Elevation grid (100 m ASCII)</label>
+        <div class="file"><input id="dem_path" spellcheck="false" placeholder="Select a file"><button type="button" data-command="browse">Browse</button></div>
+        <button type="button" class="wide" data-command="load">Load DEM</button>
+      </fieldset>
+      <fieldset>
+        <legend>Simulation</legend>
+        <div class="fields">
+          <div><label for="days">Simulate for</label><span class="unit" data-unit="days"><input id="days" inputmode="numeric"></span></div>
+          <div><label for="map_interval">Update map every</label><span class="unit" data-unit="days"><input id="map_interval" inputmode="numeric"></span></div>
+        </div>
+        <label for="profile">Numerical reference</label>
+        <select id="profile"><option value="executable">Original executable</option><option value="archive">Archived source</option></select>
+      </fieldset>
+      <fieldset>
+        <legend>Waves</legend>
+        <div class="choice">
+          <label><input type="radio" name="wave_mode" value="manual"><span>Manual</span></label>
+          <label><input type="radio" name="wave_mode" value="stochastic"><span>Stochastic</span></label>
+          <label><input type="radio" name="wave_mode" value="file"><span>Wave file</span></label>
+        </div>
+        <div class="fields" id="wave-values">
+          <div><label for="height">Height</label><span class="unit" data-unit="m"><input id="height" inputmode="decimal"></span></div>
+          <div><label for="period">Period</label><span class="unit" data-unit="s"><input id="period" inputmode="decimal"></span></div>
+          <div data-mode="manual"><label for="angle">Angle</label><span class="unit" data-unit="°"><input id="angle" inputmode="decimal"></span></div>
+          <div data-mode="stochastic"><label for="asymmetry">Asymmetry (0–1)</label><span class="unit"><input id="asymmetry" inputmode="decimal"></span></div>
+          <div data-mode="stochastic"><label for="high_fraction">High-angle (0–1)</label><span class="unit"><input id="high_fraction" inputmode="decimal"></span></div>
+        </div>
+        <div id="wave-record">
+          <label for="wave_file">Angle, period, height records</label>
+          <div class="file"><input id="wave_file" spellcheck="false" placeholder="Select a file"><button type="button" data-command="browse-wave">Browse</button></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Water levels</legend>
+        <label class="switch">Tides<input type="checkbox" id="tides"></label>
+        <div class="fields" data-if="tides">
+          <div><label for="low_tide">Minimum tide</label><span class="unit" data-unit="m"><input id="low_tide" inputmode="decimal"></span></div>
+          <div><label for="tidal_range">Tidal range</label><span class="unit" data-unit="m"><input id="tidal_range" inputmode="decimal"></span></div>
+        </div>
+        <label class="switch">Sea-level rise<input type="checkbox" id="slr"></label>
+        <div class="fields" data-if="slr">
+          <div><label for="slr_amount">Rise</label><span class="unit" data-unit="m"><input id="slr_amount" inputmode="decimal"></span></div>
+          <div><label for="slr_years">Over</label><span class="unit" data-unit="years"><input id="slr_years" inputmode="numeric"></span></div>
+        </div>
+        <label class="switch" data-if="slr">Apply in yearly steps<input type="checkbox" id="slr_steps"></label>
+      </fieldset>
+    </div>
+    <div class="actions">
+      <div class="progress"><span id="progress-text">Not started</span><span id="percent"></span></div>
+      <progress id="progress" max="100" value="0" aria-label="Simulation progress"></progress>
+      <div class="buttons">
+        <button type="button" class="primary" data-command="run"><svg viewBox="0 0 12 12"><path d="M2 0l9 6-9 6z"/></svg>Run</button>
+        <button type="button" data-command="pause"><svg viewBox="0 0 12 12"><path d="M1 0h3.5v12H1zM7.5 0H11v12H7.5z"/></svg>Pause</button>
+        <button type="button" data-command="save">Save DEM</button>
+      </div>
+    </div>
+  </form>
+  <section aria-label="Map">
+    <div id="layers">
+      <label><input type="checkbox" id="show-initial" checked><i class="initial"></i>Initial shoreline (z = 0 m)</label>
+      <label><input type="checkbox" id="show-current" checked><i class="current"></i>Current shoreline</label>
+      <label><input type="checkbox" id="focus" checked>Focus on coast</label>
+      <label><input type="checkbox" id="show-scale" checked>Color scale</label>
+      <canvas id="scale"></canvas>
+    </div>
+    <div id="map-area"><canvas id="map"></canvas><p id="empty">Load a 100 m ASCII DEM to view the coast</p></div>
+  </section>
+</main>
+<footer><span id="message"></span><span id="level"></span><span id="cursor"></span></footer>
+<dialog id="problem"><h2></h2><p></p><form method="dialog"><button class="primary">OK</button></form></dialog>
+<script src="app.js"></script>
+</body>
+</html>
