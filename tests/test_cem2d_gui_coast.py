@@ -1,283 +1,251 @@
-"""Actual Tk GUI forcing/heatmap smoke test on a virtual X server.
-
-Runs a small genuine CEM2D DEM through the desktop controls. Unlike pure
-source checks this catches notebook, canvas, forcing and event-loop failures.
-"""
-import importlib.util
+"""BCEM window tests: real simulations through the same requests the page sends."""
+import base64
+import json
 from pathlib import Path
-import shutil
-import subprocess
-import sys
+import struct
 import tempfile
+import threading
+import time
 import unittest
+from unittest.mock import patch
+import urllib.error
+import urllib.request
 
 from test_cem2d_core import ROOT
 from test_cem2d_supporting import sample_dem
+from cem2d_python import gui, io, model, session, visualization
+
+EXAMPLE = ROOT / "data" / "cem2d-quickstart" / "DEM_Example.txt.gz"
 
 
-class CoastalDesktopSmokeTests(unittest.TestCase):
-    def test_original_executable_gui_with_water_and_overlay_toggles(self):
-        display = shutil.which("xvfb-run")
-        if display is None or importlib.util.find_spec("tkinter") is None:
-            self.skipTest("Tk or Xvfb unavailable")
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            input_dem = root / "test.asc"
-            saved_dem = root / "result.asc"
-            sample_dem(input_dem)
-            script = r'''
-import sys, time, tkinter as tk
-from src.cem2d_python import gui, visualization
-from src.cem2d_python import io
-gui.messagebox.showerror = lambda title, msg: (_ for _ in ()).throw(
-    AssertionError(title + ": " + str(msg)))
-gui.filedialog.asksaveasfilename = lambda **kwargs: sys.argv[2]
-root = tk.Tk()
-root.geometry('1200x760')
-app = gui.CEM2DApp(root)
-root.update()
-app.dem_path.set(sys.argv[1])
-app.load()
-root.update()
-assert app.state.counter == 0
-assert app.state.reference_version == "executable"
-assert app.initial_coast
-# The map must be drawn, not merely present as a widget.
-app.draw()
-assert app.canvas.winfo_width() >= 500, app.canvas.winfo_width()
-assert app.canvas.winfo_height() >= 260, app.canvas.winfo_height()
-assert app.plot is not None, "DEM loaded but map was not drawn"
-assert app.plot[2] >= 250 and app.plot[3] >= 200, app.plot
-assert len(app.canvas.find_all()) > 20, "Map canvas contains no plotted content"
-# The benchmark has seabed at the top and land at the bottom.
-seabed_box = app.canvas.bbox("legend-seabed")
-land_box = app.canvas.bbox("legend-land")
-assert seabed_box is not None and land_box is not None
-assert seabed_box[1] < land_box[1], (seabed_box, land_box)
-assert app.progress_label.get() == "Not started"
-assert app.master.winfo_width() >= 980
-assert app.map_interval.get() == "5"
-assert app._count() == 100
-assert app._map_interval() == 5
-assert app.master.winfo_width() >= 980
-# Checkboxes must show genuine checkmarks rather than platform X indicators.
-def descendants(root_widget):
-    for child in root_widget.winfo_children():
-        yield child
-        yield from descendants(child)
-toggles = [widget for widget in descendants(app) if isinstance(widget, tk.Checkbutton)]
-assert len(toggles) >= 7
-assert all(int(widget.cget("indicatoron")) == 0 for widget in toggles)
-assert sum(widget.cget("text").startswith("✓") for widget in toggles) >= 3
-assert any(widget.cget("text").startswith("○") for widget in toggles)
-# The renderer must also reverse the legend order for an inverted coast.
-app.canvas.delete("all")
-reversed_terrain = [[-3.0 if y < 6 else 2.0 for y in range(12)]
-                    for _ in range(12)]
-app._colorbar(50, 15, 320, reversed_terrain, 0, 12)
-seabed_box = app.canvas.bbox("legend-seabed")
-land_box = app.canvas.bbox("legend-land")
-assert seabed_box[1] > land_box[1], (seabed_box, land_box)
-app.draw()
-
-# Test the compact size where the previous stacked layout failed.
-root.geometry('980x580')
-root.update()
-app.draw()
-assert app.plot is not None, "Map disappeared at the compact window size"
-assert app.plot[2] >= 150 and app.plot[3] >= 150, app.plot
-assert not visualization.geographic_corners(app.dem_path.get(), app.header)
-app.steps.set("3")
-app.map_interval.set("0")
-try:
-    app._map_interval()
-    raise AssertionError("Zero-day map interval was accepted")
-except ValueError:
-    pass
-app.map_interval.set("1")
-app.height.set("0.9")
-app.period.set("7.3")
-app.angle.set("45")
-app.do_slr.set(True)
-app.slr.set("2")
-app.slr_years.set("100")
-app.run()
-until = time.monotonic() + 15
-while app.running and time.monotonic() < until:
-    root.update()
-assert app.state.counter == 3, app.state.counter
-assert app._frame["counter"] == 3
-assert app.progress_label.get() == "Day 3 of 3", app.progress_label.get()
-assert "day 3" in app.status.get().lower(), app.status.get()
-assert app.state.DoSLR == 1
-# A second run continues from the current simulated day.
-app.steps.set("2")
-root.update()
-app.run()
-until = time.monotonic() + 15
-while app.running and time.monotonic() < until:
-    root.update()
-assert app.state.counter == 5, app.state.counter
-assert app.progress_label.get() == "Day 5 of 5", app.progress_label.get()
-app.show_initial.set(False)
-app.focus.set(False)
-app.draw()
-root.update()
-assert app.plot[4] == 0 and app.plot[5] == app.state.ymax
-app.show_initial.set(True)
-app.show_colorbar.set(False)
-app.draw()
-app.save()
-z, head = io.read_dem(sys.argv[2])
-assert len(z) == 12 and len(z[0]) == 12
-# Verify the repository's actual compressed example opens from the GUI.
-app.load_example()
-root.update()
-app.draw()
-assert app.state is not None and len(app.dem) > 12
-assert app.dem_path.get().endswith(".txt.gz")
-assert app.plot is not None
-# Colors must fit the terrain shown, not the example's 2000 m boundary row.
-assert 100 < app.palette[1] <= 140, app.palette
-app.focus.set(True)
-app.draw()
-assert 10 < app.palette[1] <= 25, app.palette
-root.destroy()
-'''
-            process = subprocess.run(
-                [display, "-a", sys.executable, "-c", script,
-                 str(input_dem), str(saved_dem)],
-                cwd=ROOT, text=True, capture_output=True, timeout=40)
-            self.assertEqual(process.returncode, 0, process.stderr)
+def wait_for(condition, seconds=15):
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        if condition():
+            return True
+        time.sleep(0.005)
+    return False
 
 
-    def test_live_worker_keeps_tk_responsive_and_pause_finishes_a_step(self):
-        display = shutil.which("xvfb-run")
-        if display is None or importlib.util.find_spec("tkinter") is None:
-            self.skipTest("Tk or Xvfb unavailable")
-        with tempfile.TemporaryDirectory() as td:
-            input_dem = Path(td) / "live.asc"
-            sample_dem(input_dem)
-            script = r'''
-import sys, time, tkinter as tk
-from src.cem2d_python import gui
-gui.messagebox.showerror = lambda title, msg: (_ for _ in ()).throw(
-    AssertionError(title + ": " + str(msg)))
-root = tk.Tk()
-root.geometry("1200x760")
-app = gui.CEM2DApp(root)
-root.update()
-app.dem_path.set(sys.argv[1])
-app.load()
-root.update()
-assert app._frame["counter"] == 0
-from unittest.mock import patch
-with patch.dict(sys.modules, {"PIL": None}):
-    app.draw()
-    assert isinstance(app.image, tk.PhotoImage), type(app.image)
-assert app.plot is not None
-original_step = gui.model.advance_wave_cycle
-def simulated_heavy_step(*args, **kwargs):
-    time.sleep(0.12)
-    return original_step(*args, **kwargs)
-gui.model.advance_wave_cycle = simulated_heavy_step
-app.steps.set("10")
-app.map_interval.set("2")
-app.run()
-assert app.running
-assert app.run_button.instate(["disabled"])
-assert app.save_button.instate(["disabled"])
-heartbeat = []
-root.after(40, lambda: heartbeat.append(app._frame["counter"]))
-saw_intermediate_map = False
-limit = time.monotonic() + 10.0
-while app.running and time.monotonic() < limit:
-    root.update()
-    if 0 < app._frame["counter"] < 10:
-        saw_intermediate_map = True
-        assert app.plot is not None
-        assert app.plot[6] is app._frame["elevation"]
-        assert app._frame["counter"] % 2 == 0, app._frame["counter"]
-        assert app.progress_label.get().startswith("Day ")
-        app.pause()
-        break
-    time.sleep(0.01)
-assert heartbeat == [0], heartbeat
-assert saw_intermediate_map, "No live map frame appeared before completion"
-limit = time.monotonic() + 10.0
-while app.running and time.monotonic() < limit:
-    root.update()
-    time.sleep(0.01)
-assert not app.running, "Pausing failed to stop worker"
-assert app.state.counter == app._frame["counter"]
-assert 0 < app.state.counter < 10, app.state.counter
-assert app.run_button.instate(["!disabled"])
-assert app.save_button.instate(["!disabled"])
-root.destroy()
-'''
-            process = subprocess.run(
-                [display, "-a", sys.executable, "-c", script, str(input_dem)],
-                cwd=ROOT, text=True, capture_output=True, timeout=40)
-            self.assertEqual(process.returncode, 0, process.stderr)
+class SessionTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.dem = self.folder / "test.asc"
+        sample_dem(self.dem)
+        self.session = session.Session()
+        self.addCleanup(self.session.close)
+
+    def finish(self):
+        self.assertTrue(wait_for(lambda: not self.session.running), "Run stalled")
+        self.session._worker.join(5)
+
+    def test_defaults_match_the_reference_setup(self):
+        g = session.DEFAULTS
+        self.assertEqual((g["profile"], g["days"], g["map_interval"]),
+                         ("executable", "100", "5"))
+        self.assertEqual((g["wave_mode"], g["height"], g["period"], g["angle"]),
+                         ("manual", "0.9", "7.3", "45"))
+        self.assertFalse(g["tides"] or g["slr"] or g["slr_steps"])
+
+    def test_run_continue_and_save_with_sea_level_rise(self):
+        s = self.session
+        s.load({"dem_path": str(self.dem)})
+        self.assertEqual((s.phase, s.state.counter), ("ready", 0))
+        self.assertEqual(s.state.reference_version, "executable")
+        s.run({"days": "3", "map_interval": "1", "slr": True})
+        self.finish()
+        self.assertEqual((s.state.counter, s.frame["counter"]), (3, 3))
+        self.assertEqual((s.phase, s.message), ("complete", "Completed at day 3"))
+        self.assertEqual(s.state.DoSLR, 1)
+        # A second run continues from the current simulated day.
+        s.run({"days": "2"})
+        self.finish()
+        self.assertEqual((s.state.counter, s.target), (5, 5))
+        saved = self.folder / "result.asc"
+        s.save(saved)
+        dem, _ = io.read_dem(saved)
+        self.assertEqual((len(dem), len(dem[0])), (12, 12))
+        # Settings fixed at day 0 need a reload.
+        for change in ({"slr": False}, {"slr": True, "wave_mode": "stochastic"},
+                       {"wave_mode": "manual", "profile": "archive"}):
+            with self.assertRaisesRegex(ValueError, "Reload DEM"):
+                s.run(change)
+        self.assertEqual(s.state.counter, 5)
+
+    def test_window_run_equals_direct_model_run(self):
+        s = self.session
+        s.load({"dem_path": str(EXAMPLE)})
+        s.run({"days": "20"})
+        self.finish()
+        dem, _ = io.read_dem(EXAMPLE)
+        direct = model.create_state(len(dem), len(dem[0]), reference_version="executable")
+        direct.WaveIn, direct.StopAfter = 3, 19
+        direct.manual_height, direct.manual_period, direct.manual_angle = 0.9, 7.3, 45.0
+        model.load_dem(direct, dem)
+        while direct.counter < 20:
+            model.advance_wave_cycle(direct, draw=model.rand_zero_to_one_executable)
+        self.assertEqual(s.frame["elevation"], visualization.elevation_matrix(direct))
+
+    def test_every_requested_map_day_is_shown_in_order(self):
+        s = self.session
+        s.load({"dem_path": str(self.dem)})
+        shown = []
+        present = s._present
+        s._present = lambda frame: (shown.append((frame["counter"], time.monotonic())),
+                                    present(frame))
+        s.run({"days": "12", "map_interval": "3"})
+        self.finish()
+        self.assertEqual([day for day, _ in shown], [0, 3, 6, 9, 12])
+        self.assertGreater(shown[-1][1] - shown[0][1], 0.35, "Frames were not animated")
+
+    def test_pause_finishes_the_current_day(self):
+        s = self.session
+        s.load({"dem_path": str(self.dem)})
+        advance = model.advance_wave_cycle
+
+        def slow(*args, **kwargs):
+            time.sleep(0.12)
+            return advance(*args, **kwargs)
+        with patch.object(session.model, "advance_wave_cycle", slow):
+            s.run({"days": "30", "map_interval": "2"})
+            with self.assertRaisesRegex(ValueError, "Pause"):
+                s.load({"dem_path": str(self.dem)})
+            with self.assertRaisesRegex(ValueError, "Pause"):
+                s.save(self.folder / "no.asc")
+            self.assertTrue(wait_for(lambda: s.frame["counter"] > 0))
+            self.assertEqual(s.frame["counter"] % 2, 0)
+            self.assertTrue(s.running)
+            s.pause()
+            self.finish()
+        self.assertEqual(s.phase, "paused")
+        self.assertEqual(s.state.counter, s.frame["counter"])
+        self.assertTrue(0 < s.state.counter < 30)
+
+    def test_invalid_settings_are_refused(self):
+        s = self.session
+        with self.assertRaisesRegex(ValueError, "Select an input DEM"):
+            s.run({})
+        s.load({"dem_path": str(self.dem)})
+        for wrong in ({"map_interval": "0"}, {"map_interval": "5", "days": "x"},
+                      {"days": "5", "height": "-1"}, {"height": "nan"},
+                      {"height": "0.9", "wave_mode": "file"},
+                      {"wave_mode": "stochastic", "asymmetry": "2"},
+                      {"wave_mode": "manual", "tides": True, "tidal_range": "-1"}):
+            with self.assertRaises(ValueError, msg=wrong):
+                s.run(wrong)
+            self.assertFalse(s.running)
+        self.assertEqual(s.state.counter, 0)
+
+    def test_failed_load_keeps_the_open_dem(self):
+        s = self.session
+        s.load({"dem_path": str(self.dem)})
+        other = self.folder / "cells.asc"
+        other.write_text(self.dem.read_text().replace("cellsize 100", "cellsize 50"))
+        with self.assertRaisesRegex(ValueError, "100 m"):
+            s.load({"dem_path": str(other)})
+        self.assertEqual((len(s.dem), s.phase), (12, "ready"))
+
+    def test_color_limits_fit_the_displayed_example_terrain(self):
+        s = self.session
+        s.load({"dem_path": str(EXAMPLE)})
+        limits = s.terrain["limits"]
+        # The example has a 2000 m boundary row.
+        self.assertTrue(100 < limits["full"][1] <= 140, limits)
+        self.assertTrue(10 < limits["focus"][1] <= 25, limits)
 
 
-    def test_fast_run_animates_every_requested_map_day(self):
-        """A fast calculation must not jump from the first to the final map."""
-        display = shutil.which("xvfb-run")
-        if display is None or importlib.util.find_spec("tkinter") is None:
-            self.skipTest("Tk or Xvfb unavailable")
-        with tempfile.TemporaryDirectory() as td:
-            sample = Path(td) / "coast.asc"
-            sample_dem(sample)
-            script = r'''
-import sys, time, tkinter as tk
-from src.cem2d_python import gui
-gui.messagebox.showerror = lambda title, msg: (_ for _ in ()).throw(
-    AssertionError(title + ": " + str(msg)))
-root = tk.Tk()
-root.geometry("1200x760")
-app = gui.CEM2DApp(root)
-root.update()
-assert app.view_state.get() == "READY"
-def all_children(widget):
-    for item in widget.winfo_children():
-        yield item
-        yield from all_children(item)
-labels = [w.cget("text") for w in all_children(app)
-          if isinstance(w, (tk.Label,))]
-assert "BCEM" in labels, labels
-assert all("CEM2D" not in text for text in labels), labels
-assert "SIMULATION" in labels
-app.dem_path.set(sys.argv[1])
-app.load()
-root.update()
-app.steps.set("12")
-app.map_interval.set("3")
-shown = []
-started = time.monotonic()
-app.run()
-limit = started + 9.0
-while app.running and time.monotonic() < limit:
-    root.update()
-    day = app._frame["counter"]
-    if not shown or shown[-1] != day:
-        shown.append(day)
-    time.sleep(0.005)
-root.update()
-assert not app.running, "Live animation stalled"
-for day in (3, 6, 9, 12):
-    assert day in shown, ("A requested intermediate map was skipped", shown)
-assert shown.index(3) < shown.index(6) < shown.index(9) < shown.index(12), shown
-assert time.monotonic() - started >= 0.35, "Animation still skips intermediate frames"
-assert app._frame["counter"] == app.state.counter == 12
-assert app.view_state.get().startswith("COMPLETE"), app.view_state.get()
-assert app.plot[6] is app._frame["elevation"]
-root.destroy()
-'''
-            process = subprocess.run(
-                [display, "-a", sys.executable, "-c", script, str(sample)],
-                cwd=ROOT, text=True, capture_output=True, timeout=30)
-            self.assertEqual(process.returncode, 0, process.stderr)
+class WindowTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dem = Path(folder.name) / "test.asc"
+        self.saved = Path(folder.name) / "saved.asc"
+        sample_dem(self.dem)
+        self.dialogs = []
+
+        def dialog(kind, day=0, current=""):
+            self.dialogs.append((kind, day, threading.current_thread().name))
+            return str(self.saved if kind == "save" else self.dem)
+        self.app = gui.App(dialog)
+        self.main = threading.Thread(target=self.app.serve, name="main-loop")
+        self.main.start()
+        self.addCleanup(self.stop)
+
+    def stop(self):
+        with self.app.session.lock:
+            self.app._viewers, self.app._last_seen = 0, -100.0
+        self.main.join(5)
+
+    def get(self, path, host=None):
+        request = urllib.request.Request(f"http://{self.app.host}{path}")
+        if host:
+            request.add_header("Host", host)
+        return urllib.request.urlopen(request, timeout=10)
+
+    def post(self, name, values=None, key=None):
+        request = urllib.request.Request(
+            f"http://{self.app.host}/{name}", json.dumps(values or {}).encode(),
+            {"X-BCEM-Key": self.app.key if key is None else key})
+        with urllib.request.urlopen(request, timeout=10) as reply:
+            return json.load(reply)
+
+    def test_buttons_and_live_map_stream(self):
+        self.assertIn(b"<h1>BCEM</h1>", self.get("/").read())
+        for name in ("app.css", "app.js"):
+            self.assertEqual(self.get("/" + name).status, 200)
+        path = self.post("browse")["path"]
+        self.assertEqual(path, str(self.dem))
+        events = self.get(f"/events?key={self.app.key}")
+
+        def following():
+            while True:
+                line = events.readline()
+                if line.startswith(b"data: "):
+                    return json.loads(line[6:])
+        self.assertEqual(following()["phase"], "empty")
+        self.post("load", {"dem_path": path})
+        first = following()
+        self.assertEqual((first["phase"], first["day"]), ("ready", 0))
+        area = first["map"]
+        values = struct.unpack("<144d", base64.b64decode(area["z"]))
+        self.assertEqual([list(values[i:i + 12]) for i in range(0, 144, 12)],
+                         self.app.session.frame["elevation"])
+        self.post("run", {"days": "4", "map_interval": "2"})
+        days = []
+        while not days or status["phase"] != "complete":
+            status = following()
+            if "map" in status:
+                days.append(status["day"])
+        self.assertEqual(days, [0, 2, 4])
+        self.post("save")
+        self.assertEqual(len(io.read_dem(self.saved)[0]), 12)
+        self.assertEqual(self.dialogs, [("dem", 0, "main-loop"), ("save", 4, "main-loop")])
+        events.close()
+
+    def test_errors_reach_the_page(self):
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            self.post("save")
+        self.assertEqual(caught.exception.code, 400)
+        self.assertEqual(json.load(caught.exception)["error"], "Load a DEM first")
+
+    def test_only_the_bcem_window_can_use_the_model(self):
+        for attempt in (lambda: self.post("load", key="wrong"),
+                        lambda: self.get("/config?key=wrong"),
+                        lambda: self.get("/", host="example.com")):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                attempt()
+            self.assertEqual(caught.exception.code, 403)
+
+    def test_closing_the_window_stops_bcem(self):
+        with patch.object(gui, "CLOSE_SECONDS", 0.3):
+            events = self.get(f"/events?key={self.app.key}")
+            events.readline()
+            self.assertTrue(self.main.is_alive())
+            events.close()
+            self.main.join(8)
+        self.assertFalse(self.main.is_alive())
 
 
 if __name__ == "__main__":

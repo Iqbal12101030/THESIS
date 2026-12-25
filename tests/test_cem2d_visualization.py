@@ -1,6 +1,6 @@
 """Independent, GUI-free checks of scientifically correct coastline display.
 
-These checks must pass without Tk, Pillow or pyproj; all three are optional
+These checks must pass without Tk or pyproj; both are optional
 for testing or georeferenced display. No numerical CEM2D code is modified.
 """
 from pathlib import Path
