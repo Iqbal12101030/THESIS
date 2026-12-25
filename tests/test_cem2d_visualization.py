@@ -12,7 +12,7 @@ import sys
 import unittest
 
 from test_cem2d_core import ROOT
-from cem2d_python import visualization as v
+from cem2d_python import model, visualization as v
 
 
 class CoastalVisualizationTests(unittest.TestCase):
@@ -28,17 +28,18 @@ class CoastalVisualizationTests(unittest.TestCase):
 
     def test_bathymetry_and_land_have_distinct_palettes(self):
         limits = (-20.0, 14.0)
-        for z in (-20, -5, -0.001):
+        for z in (-20, -5, -0.001, 0, 0.004):
             color = v.color_for_elevation(z, *limits)
             red, green, blue = (int(color[i:i+2], 16) for i in (1, 3, 5))
             self.assertGreater(blue, red, "Bathymetry must be rendered in blue")
-        for z in (0, 2, 8, 14):
+        for z in (v.LAND_MIN, 2, 8, 14):
             color = v.color_for_elevation(z, *limits)
             red, green, blue = (int(color[i:i+2], 16) for i in (1, 3, 5))
             self.assertGreater(red, green, "Land should be earth-toned")
             self.assertGreater(green, blue, "Land should not be green")
-        self.assertNotEqual(v.color_for_elevation(-0.01, *limits),
-                            v.color_for_elevation(0, *limits))
+
+    def test_land_color_starts_at_the_model_wet_dry_threshold(self):
+        self.assertEqual(v.LAND_MIN, model.create_state(6, 5).WDThreshold)
 
     def test_color_limits_follow_displayed_terrain_not_extreme_rows(self):
         column = [2000.0] + [float(z) for z in range(140, -60, -1)] + [-1000.0]

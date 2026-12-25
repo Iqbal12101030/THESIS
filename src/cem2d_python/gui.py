@@ -519,7 +519,7 @@ class CEM2DApp(ttk.Frame):
         seabed_count = land_count = 0
         for column in elevation:
             for y in range(bottom, top):
-                if column[y] < 0:
+                if column[y] < viz.LAND_MIN:
                     seabed_sum += y
                     seabed_count += 1
                 else:
@@ -562,7 +562,7 @@ class CEM2DApp(ttk.Frame):
                 if kind == "seabed":
                     value = min(-1e-12, value)
                 else:
-                    value = max(0.0, value)
+                    value = max(viz.LAND_MIN, value)
                 c.create_rectangle(x0, y + pixel, x0 + 16, y + pixel + 2,
                                    outline="",
                                    fill=viz.color_for_elevation(value, low, high),
