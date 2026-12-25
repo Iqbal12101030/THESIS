@@ -4,6 +4,10 @@
 
 BCEM is a Python desktop application for simulating coastal terrain changes from an elevation grid and wave conditions.
 
+## About this work
+
+BCEM is a Python version of CEM2D (Leach et al., 2021). I used an AI assistant to help with the code and to study how the model works. I will do the Bangladesh changes and the analysis myself, and I can explain every part of the code.
+
 ## Run on Windows
 
 1. Install Python 3.12 with Tkinter.
