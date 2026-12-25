@@ -13,6 +13,8 @@ SEA_STOPS = ((0.0, (161, 201, 229)), (0.45, (50, 116, 182)),
              (1.0, (11, 43, 102)))
 LAND_STOPS = ((0.0, (237, 213, 164)), (0.5, (167, 119, 79)),
               (1.0, (66, 39, 30)))
+# Lowest land elevation (m): the model's wet/dry threshold, WDThreshold.
+LAND_MIN = 0.005
 
 
 def elevation_matrix(state):
@@ -28,7 +30,7 @@ def range_for_elevations(elevation, bottom=0, top=None):
 
     Each side ends at its 98th percentile of depth or height, so a few extreme
     cells, such as a boundary row, cannot flatten the rest of the map. Cells
-    beyond a limit take the end color. Sides split at the fixed datum z=0.
+    beyond a limit take the end color. Sides split at LAND_MIN.
     """
     values = [v for col in elevation for v in col[bottom:top]
               if math.isfinite(v)]
@@ -41,8 +43,8 @@ def range_for_elevations(elevation, bottom=0, top=None):
         sizes.sort()
         return sizes[math.ceil(0.98 * len(sizes)) - 1] or sizes[-1]
 
-    return (-limit([-v for v in values if v < 0]),
-            limit([v for v in values if v >= 0]))
+    return (-limit([-v for v in values if v < LAND_MIN]),
+            limit([v for v in values if v >= LAND_MIN]))
 
 
 def _interpolate(stops, fraction):
@@ -55,12 +57,12 @@ def _interpolate(stops, fraction):
 
 
 def color_for_elevation(elevation, minimum, maximum):
-    """Blue for physical seabed below z=0; tan/brown for land at or above 0."""
+    """Blue for seabed below LAND_MIN; tan/brown for land at or above it."""
     if not math.isfinite(elevation):
         return "#dedede"
-    if elevation < 0:
+    if elevation < LAND_MIN:
         magnitude = max(0.0, -minimum)
-        rgb = _interpolate(SEA_STOPS, abs(elevation) / magnitude if magnitude else 0.0)
+        rgb = _interpolate(SEA_STOPS, -elevation / magnitude if magnitude else 0.0)
     else:
         magnitude = max(0.0, maximum)
         rgb = _interpolate(LAND_STOPS, elevation / magnitude if magnitude else 0.0)
