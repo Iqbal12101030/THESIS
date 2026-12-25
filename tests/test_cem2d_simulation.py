@@ -7,7 +7,7 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 
-from test_cem2d_core import ROOT, SCALARS, m
+from test_cem2d_core import SCALARS, m
 
 EXTRA = {
     "int": "WaveIn Wavecount DoTides DoSLR WLCount SLRCount SLRrate FindStart FindRockStart FindCellError seed hit HaveSinks NumSinks ColumnSinks drawIndex",

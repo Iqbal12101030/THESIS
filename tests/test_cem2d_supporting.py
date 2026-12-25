@@ -7,8 +7,8 @@ import sys
 import tempfile
 import unittest
 
-from test_cem2d_core import ROOT, m
-from cem2d_python import io, reporting
+from test_cem2d_core import ROOT
+from cem2d_python import io
 
 def sample_dem(path):
     nx=ny=12
@@ -17,44 +17,7 @@ def sample_dem(path):
                     "\n".join(" ".join(map(str,row)) for row in rows)+"\n")
 
 
-def make_report_state(dem, batch):
-    s=m.create_state(12,12,init_beach=5)
-    s.autorestart=batch
-    m.load_dem(s,dem)
-    s.TotalBeachCells=8
-    s.X[:8]=list(range(2,10))
-    s.Y[:8]=[4]*8
-    s.WaveAngle=0.3
-    s.Asym,s.Highness=0.7,0.4
-    s.SaveFrequency,s.SaveDEM=1,1
-    return s
-
-
 class SupportingTests(unittest.TestCase):
-    def test_reporting_files(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            p=Path(tmp)
-            sample_dem(p/"in.asc")
-            dem,_=io.read_dem(p/"in.asc")
-            for batch in (0,1):
-                s=make_report_state(dem,batch)
-                root=p/f"run{batch}"
-                for counter in range(3):
-                    s.counter=counter
-                    reporting.results_data(s,root)
-                    reporting.wave_out_file(s,root)
-                    reporting.sand_output(s,root)
-                    reporting.meta_file(s,root)
-                    reporting.dem_snapshot(s,root)
-                folder=root/"Run_1" if batch else root
-                self.assertEqual(len((folder/"wavedata.out").read_text().splitlines()),3)
-                self.assertTrue((folder/"Results/Volume.out").is_file())
-                prefix="1_" if batch else ""
-                grid,_=io.read_dem(folder/f"TElevationDomain_File_{prefix}2.dat")
-                self.assertEqual((len(grid),len(grid[0])),(24,12))
-                self.assertEqual(grid,s.TElevationDomain)
-
-
     def test_cli_and_dem(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)

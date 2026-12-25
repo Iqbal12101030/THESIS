@@ -5,7 +5,6 @@ combinations. Except for the separate T_01 gold-standard suite, these are
 Python tests, not claimed to be independent Windows-executable comparisons.
 """
 import math
-import os
 from pathlib import Path
 import random
 import subprocess
@@ -15,7 +14,7 @@ import unittest
 
 from test_cem2d_core import ROOT
 from test_cem2d_supporting import sample_dem
-from cem2d_python import io, model
+from cem2d_python import model
 
 
 def synthetic_dem(nx=12, ny=12):
