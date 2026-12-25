@@ -3,7 +3,6 @@
 These checks must pass without Tk, Pillow or pyproj; all three are optional
 for testing or georeferenced display. No numerical CEM2D code is modified.
 """
-import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace

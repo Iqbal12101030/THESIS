@@ -1,13 +1,11 @@
 """Source-audit tests: recorded waves, safe inputs and stochastic sweep isolation."""
 import gzip
-import io as textio
-import math
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import ExitStack, redirect_stdout
+from contextlib import ExitStack
 from unittest.mock import patch
 
 from test_cem2d_core import ROOT, m

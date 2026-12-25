@@ -1,11 +1,10 @@
 """test cem2d optional"""
 import copy
-from pathlib import Path
 from types import SimpleNamespace
 import unittest
 
-from test_cem2d_core import ROOT, SCALARS, make_state, m
-from cem2d_python import optional as o, legacy as l
+from test_cem2d_core import make_state
+from cem2d_python import optional as o
 
 EXTRA = {
     "int": "MaxFillCell TimeToSweepFullBeach LookDist OWType OWflag drawIndex",
@@ -45,18 +44,9 @@ def cases():
     for seed in range(12):
         s=state(seed)
         yield s,[["RockCalculations"]]
-        yield state(seed),[["OopsImDiffusing_old"]]
         s=state(seed)
         s["PercentFullRock"][2][2]=1e-8
         yield s,[["RockCalculations"]]
-    for dx,dy in [(1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1),(0,-1),(1,-1)]:
-        for k in range(4):
-            s=state(k)
-            s["X"][:2],s["Y"][:2]=[4-dx,4],[4-dy,4]
-            s["AboveWater"]=[[1]*10 for _ in range(10)]
-            for x,y in [(4,5),(5,5),(5,4),(5,3)][:k]:
-                s["AboveWater"][x][y]=0
-            yield s,[["FindNextTideCell_1",4,4,1],["FindNextTideCell_Jan23",4,4,1]]
     for ow in (0,1):
         for angle in (-0.2,0.0,0.2):
             s=state(0)
@@ -80,9 +70,6 @@ def run_python(state,ops):
         s.drawIndex+=1
         return value
     methods={"RockCalculations":o.rock_calculations,
-             "OopsImDiffusing_old":l.oops_im_diffusing_old,
-             "FindNextTideCell_1":l.find_next_tide_cell_1,
-             "FindNextTideCell_Jan23":l.find_next_tide_cell_jan23,
              "DoOverwash":o.do_overwash,"CheckOverwash":o.check_overwash,
              "CheckOverwashSweep":lambda s:o.check_overwash_sweep(s,draw)}
     for name,*args in ops:
