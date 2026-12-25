@@ -2,8 +2,9 @@
 
 CEM2D stores model-domain elevations with a constant maxDomainDepth offset.
 Plot seabed/land elevations after subtracting that offset, in metres relative
-to the input DEM's vertical reference. A hydrodynamic water level or wave
-height must never change the fixed land/bathymetry color classification.
+to the input DEM's vertical reference. Colors split water from land at the
+model's current water level (tide and sea-level rise), as the model and the
+original CEM2D display do. Wave height never changes the colors.
 """
 import math
 from pathlib import Path
@@ -13,7 +14,7 @@ SEA_STOPS = ((0.0, (161, 201, 229)), (0.45, (50, 116, 182)),
              (1.0, (11, 43, 102)))
 LAND_STOPS = ((0.0, (237, 213, 164)), (0.5, (167, 119, 79)),
               (1.0, (66, 39, 30)))
-# Lowest land elevation (m): the model's wet/dry threshold, WDThreshold.
+# Lowest land elevation above the water level (m): the model's WDThreshold.
 LAND_MIN = 0.005
 
 
@@ -56,16 +57,17 @@ def _interpolate(stops, fraction):
     return stops[-1][1]
 
 
-def color_for_elevation(elevation, minimum, maximum):
-    """Blue for seabed below LAND_MIN; tan/brown for land at or above it."""
+def color_for_elevation(elevation, minimum, maximum, water_level=0.0):
+    """Blue for cells under water; tan/brown for land above the water level."""
     if not math.isfinite(elevation):
         return "#dedede"
-    if elevation < LAND_MIN:
-        magnitude = max(0.0, -minimum)
-        rgb = _interpolate(SEA_STOPS, -elevation / magnitude if magnitude else 0.0)
+    height = elevation - water_level
+    if height < LAND_MIN:
+        span = max(0.0, water_level - minimum)
+        rgb = _interpolate(SEA_STOPS, -height / span if span else 0.0)
     else:
-        magnitude = max(0.0, maximum)
-        rgb = _interpolate(LAND_STOPS, elevation / magnitude if magnitude else 0.0)
+        span = max(0.0, maximum - water_level)
+        rgb = _interpolate(LAND_STOPS, height / span if span else 0.0)
     return "#{:02x}{:02x}{:02x}".format(*rgb)
 
 
