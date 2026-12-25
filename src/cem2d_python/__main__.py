@@ -27,7 +27,7 @@ def main(argv=None):
     parser.add_argument("--tidal-range", type=float, help="Height above the tidal minimum (m)")
     parser.add_argument("--slr", type=float, help="Sea level increment (m) over --slr-years")
     parser.add_argument("--slr-years", type=int, default=1)
-    parser.add_argument("--step-slr", action="store_true", help="Apply SLR as yearly steps")
+    parser.add_argument("--step-slr", action="store_true", help="Apply SLR as a jump after each --slr-years period")
     parser.add_argument("--seed", type=int,
                         help="Python-only testing seed; omitted by default to preserve original C# draws")
     parser.add_argument("--csharp-ticks",

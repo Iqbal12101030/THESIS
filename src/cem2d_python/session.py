@@ -151,7 +151,7 @@ class Session:
         water = self._apply(s, days) if days is not None else None
         model.load_dem(s, self.dem)
         initial = viz.elevation_matrix(s)
-        coast = viz.sea_connected_waterline(initial, 0.0)
+        coast = viz.sea_connected_waterline(initial, viz.LAND_MIN)
         first, last = map(int, viz.shoreline_window(s.ymax, coast))
         # Limits come from the initial DEM, so colors stay comparable in time.
         self.terrain = {
@@ -222,7 +222,7 @@ class Session:
                     raise ValueError("Reload DEM before changing the wave type")
                 if s.DoSLR and self.settings["slr_steps"]:
                     raise ValueError(
-                        "Reload DEM with a longer run for yearly sea-level steps")
+                        "Reload DEM with a longer run for stepped sea-level rise")
                 if s.WaveIn == 3:
                     self._manual_wave(s)
                 s.StopAfter = s.counter + days - 1

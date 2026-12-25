@@ -123,10 +123,13 @@ function blend(stops, fraction) {
   return stops[stops.length - 1][1];
 }
 
-/* Blue for seabed, tan to brown for land, split at the model's wet/dry limit. */
-function color(z, [low, high]) {
-  if (z < config.land_min) return blend(config.sea, low < 0 ? z / low : 0);
-  return blend(config.land, high > 0 ? z / high : 0);
+/* Blue for cells under water, tan to brown for dry land, split where the model
+   splits them: at the current water level plus the wet/dry limit. */
+const wet = z => z < map.level + config.land_min;
+
+function color(z, [low, high], sea = wet(z)) {
+  const end = sea ? low : high;
+  return blend(sea ? config.sea : config.land, end === map.level ? 0 : (z - map.level) / (end - map.level));
 }
 
 function canvas(id) {
@@ -228,7 +231,8 @@ function draw() {
   if (!map) return;
   $("empty").hidden = true;
   const name = $("focus").checked ? "focus" : "full";
-  const view = { rows: map.rows[name], limits: map.limits[name] };
+  const [low, high] = map.limits[name];
+  const view = { rows: map.rows[name], limits: [Math.min(low, map.level), Math.max(high, map.level)] };
   const image = terrain(view);
   $("scale").hidden = !$("show-scale").checked;
   if ($("show-scale").checked) scale(view);
@@ -256,11 +260,11 @@ function scale({ limits, min, max }) {
   const [c, width] = canvas("scale");
   const [low, high] = limits, left = 22, right = width - 22, y = 20, h = 14;
   const parts = [];
-  if (min < config.land_min) parts.push(["Seabed (m)", low, 0]);
-  if (max >= config.land_min) parts.push(["Land (m)", 0, high]);
+  if (wet(min)) parts.push(["Seabed (m)", low, map.level]);
+  if (!wet(max)) parts.push(["Land (m)", map.level, high]);
   const size = (right - left) / parts.length;
   const number = v => {
-    const mark = v < 0 && v === low && min < v ? "≤ " : v > 0 && v === high && max > v ? "≥ " : "";
+    const mark = v === low && min < v ? "≤ " : v === high && max > v ? "≥ " : "";
     const text = Math.abs(v).toLocaleString("en", { maximumFractionDigits: 1 });
     return mark + (v < 0 && text !== "0" ? "−" : "") + text;
   };
@@ -271,7 +275,7 @@ function scale({ limits, min, max }) {
     const x = left + i * size, sea = title[0] === "S";
     for (let k = 0; k < size; k++) {
       const z = from + (to - from) * k / size;
-      c.fillStyle = `rgb(${color(sea ? Math.min(-1e-12, z) : Math.max(config.land_min, z), limits)})`;
+      c.fillStyle = `rgb(${color(z, limits, sea)})`;
       c.fillRect(x + k, y, Math.min(1.5, size - k), h);
     }
     c.fillStyle = "#51626e";

@@ -54,13 +54,15 @@ class CoastalVisualizationTests(unittest.TestCase):
         self.assertEqual(v.range_for_elevations([[0.0] * 99 + [4.0]]),
                          (0.0, 4.0))
 
-    def test_land_palette_is_not_reclassified_by_wave_height_or_sea_level(self):
-        z = 0.4
+    def test_colors_split_water_and_land_at_the_model_water_level(self):
         limits = (-10.0, 5.0)
-        base = v.color_for_elevation(z, *limits)
-        for wave_height, water_level in ((0.5, 0.0), (8, 3.0), (15, 20.0)):
-            self.assertEqual(base, v.color_for_elevation(z, *limits))
-        self.assertNotEqual(base, v.color_for_elevation(-z, *limits))
+
+        def is_water(z, level):
+            color = v.color_for_elevation(z, *limits, level)
+            return int(color[5:], 16) > int(color[1:3], 16)
+        for level in (-1.5, 0.0, 1.115, 4.0, 20.0):
+            for z in (-9.0, -1.0, 0.0, 0.4, 1.1, 1.13, 4.5, 30.0):
+                self.assertEqual(is_water(z, level), z < level + v.LAND_MIN, (z, level))
 
     def test_shoreline_geometry_is_interpolated_without_invented_coast(self):
         grid = [[y - 2.5 for y in range(7)] for x in range(5)]
@@ -96,15 +98,13 @@ class CoastalVisualizationTests(unittest.TestCase):
         self.assertTrue(other)
         self.assertTrue(all(p[1] <= 4 for seg in other for p in seg))
 
-    def test_waterline_treats_water_level_as_a_contour_not_land_color(self):
+    def test_waterline_follows_the_water_level(self):
         field = [[-2.0 if y >= 4 else 1.0 for y in range(8)]
                  for _ in range(6)]
         coastal = v.sea_connected_waterline(field, 0.0)
         raised = v.sea_connected_waterline(field, 1.5)
         self.assertTrue(coastal)
         self.assertEqual(raised, [])
-        self.assertEqual(v.color_for_elevation(1.0, -2.0, 1.0),
-                         v.color_for_elevation(1.0, -2.0, 1.0))
         # No submerged cell at either cross-shore edge => no defensible
         # ocean-connected shoreline; do not display inland-only contours.
         isolated = [[-1.0 if x == 3 and y == 3 else 2.0
