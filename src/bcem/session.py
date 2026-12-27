@@ -9,6 +9,7 @@ import threading
 from pathlib import Path
 
 from . import io, model, visualization as viz
+from .state import prepare
 
 FRAME_SECONDS = 0.12
 
@@ -58,6 +59,7 @@ class Session:
         self.version = 0
         self.settings = dict(DEFAULTS)
         self.state = self.header = self.dem = self.terrain = None
+        self.quick = False
         self.frame = None
         self.frame_id = 0
         self.running = False
@@ -176,11 +178,13 @@ class Session:
                 self.dem, self.header, self.terrain = old
                 raise
             self.target = None
-            self._show("ready", f"DEM loaded, {len(dem)} × {len(dem[0])} cells")
+            self._show("ready", f"DEM loaded, {len(dem)} × {len(dem[0])} cells" +
+                       ("" if self.quick else ". NumPy is not installed, so runs are slower"))
 
     def _initialize(self, days=None):
         s = model.create_state(len(self.dem), len(self.dem[0]),
                                reference_version=self.settings["profile"])
+        self.quick = prepare(s)
         water = self._apply(s, days) if days is not None else None
         model.load_dem(s, self.dem)
         initial = viz.elevation_matrix(s)
