@@ -90,6 +90,20 @@ class WaveTransportTests(unittest.TestCase):
                     expected = value * math.sin(2 * angle) / weight * 86400 * 3
                     self.assertTrue(math.isclose(volumes[2], expected, rel_tol=1e-12))
 
+    def test_calibrated_k_scales_only_its_own_height_type(self):
+        def volume(kind, **k):
+            volumes = [0.0] * 3
+            sed_trans(2, 0.0, "n", 0.5, 8.0, 1.7, 1, [0.0] * 3, volumes,
+                      height_type=kind, **k)
+            return volumes[2]
+        for kind, name, standard in (("significant", "k_significant", 0.39),
+                                     ("rms", "k_rms", 0.77)):
+            other = "k_rms" if kind == "significant" else "k_significant"
+            self.assertAlmostEqual(volume(kind, **{name: 0.2}) / volume(kind),
+                                   0.2 / standard, places=12)
+            self.assertEqual(volume(kind, **{other: 0.2}), volume(kind))
+            self.assertEqual(volume("original", **{name: 0.2}), volume("original"))
+
     def test_unknown_height_type_is_refused(self):
         with self.assertRaisesRegex(ValueError, "height type"):
             sed_trans(2, 0.0, "n", 0.5, 8.0, 1.7, 1, [0.0] * 3, [0.0] * 3,

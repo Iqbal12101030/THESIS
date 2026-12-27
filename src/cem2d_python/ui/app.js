@@ -33,11 +33,11 @@ function showSettings() {
 
 /* Sand transport window */
 
-const TRANSPORT = ["height_type", "sand_density", "water_density", "porosity"];
+const TRANSPORT = ["height_type", "sand_density", "water_density", "porosity", "k_significant", "k_rms"];
 const NOTES = {
   original: "Same formula and fixed values as the original CEM2D.",
-  significant: "Enter Hs as the wave height. Shore Protection Manual (1984), Eq. 4-44 with K = 0.39.",
-  rms: "Enter Hrms as the wave height. Shore Protection Manual (1984), Eq. 4-40 with K = 0.77.",
+  significant: "Enter Hs as the wave height. Shore Protection Manual (1984), Eq. 4-44. Standard K = 0.39.",
+  rms: "Enter Hrms as the wave height. Shore Protection Manual (1984), Eq. 4-40. Standard K = 0.77.",
 };
 let kept;
 
@@ -45,6 +45,7 @@ function showTransport() {
   const type = $("height_type").value;
   $("transport-note").textContent = NOTES[type];
   for (const name of TRANSPORT.slice(1)) $(name).disabled = type === "original";
+  document.querySelectorAll("[data-height]").forEach(e => { e.hidden = e.dataset.height !== type; });
 }
 
 function openTransport() {

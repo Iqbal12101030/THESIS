@@ -100,11 +100,11 @@ def create_state(xmax, ymax, cell_width=100, initial_depth=10, init_beach=25,
                         manual_angle=45.0 if executable else 0.0,  # wave direction (degrees)
                         manual_period=7.3 if executable else 8.0,  # wave period (s)
                         manual_height=0.9 if executable else 1.7,  # wave height (m)
-
                         HeightType="original",                     # wave height used: "original", "significant" or "rms"
                         SandDensity=2650.0,                        # density of sand grains (kg/m3)
                         WaterDensity=1025.0,                       # density of sea water (kg/m3)
                         Porosity=0.4,                              # share of empty space in the sand (0 to 1)
+                        KSignificant=0.39, KRms=0.77,              # CERC coefficient K for Hs and for Hrms (calibration)
                         DoTides=0, DoSLR=0, WLCount=-1, WLArray=[],
                         SLRCount=-1, SLRArray=[], SLR=0.0, SLRrate=0,
                         HighWaterHeight=0.0, reference_version=reference_version,
@@ -626,7 +626,7 @@ def _raise_positive(base, exponent):
 def sed_trans(i, shore_angle, max_t, wave_angle, period, offshore_wave_height,
               time_step_value, angle_1, volume_across_border, k_break=0.4,
               height_type="original", sand_density=2650.0,
-              water_density=1025.0, porosity=0.4):
+              water_density=1025.0, porosity=0.4, k_significant=0.39, k_rms=0.77):
     """Wave transformation and sediment transport"""
     if not (math.isfinite(period) and period > 0 and
             math.isfinite(offshore_wave_height) and offshore_wave_height > 0 and
@@ -742,11 +742,11 @@ def sed_trans(i, shore_angle, max_t, wave_angle, period, offshore_wave_height,
     else:
         if height_type == "significant":
             P = 0.0884 * water_density * G ** 1.5 * H ** 2.5 * math.sin(2 * angle)   # Eq. 4-44, p. 4-94
-            K = 0.39                                                                 # p. 4-96
+            K = k_significant                                                        # standard value 0.39, p. 4-96
         elif height_type == "rms":
             E = water_density * G * H ** 2 / 8                                       # wave energy (J/m2), p. 4-92
             P = 2 * (n * C) * (E / 4 * math.sin(2 * angle))                          # Eq. 4-40, p. 4-94
-            K = 0.77                                                                 # p. 4-96
+            K = k_rms                                                                # standard value 0.77, p. 4-96
         else:
             raise ValueError("Wave height type must be 'original', 'significant' or 'rms'")
         Q[i] = abs(K * P / ((sand_density - water_density) * G * (1 - porosity)) * 86400 * time_step_value)   # Eq. 4-49, p. 4-96
@@ -805,10 +805,10 @@ def determine_sed_transport(s):
                           s.TimeStepValue, s.Angle_1, s.VolumeAcrossBorder,
                           k_break=k_break,
                           height_type=getattr(s, "HeightType", "original"), sand_density=getattr(s, "SandDensity", 2650.0),
-                          water_density=getattr(s, "WaterDensity", 1025.0), porosity=getattr(s, "Porosity", 0.4))
+                          water_density=getattr(s, "WaterDensity", 1025.0), porosity=getattr(s, "Porosity", 0.4),
+                          k_significant=getattr(s, "KSignificant", 0.39), k_rms=getattr(s, "KRms", 0.77))
     direction[0] = direction[1]
     direction[s.TotalBeachCells - 1] = direction[s.TotalBeachCells - 2]
-
 
 # Cell sediment inflow and outflow
 def flow_in_cell(s):

@@ -18,6 +18,7 @@ DEFAULTS = {
     "asymmetry": "0.5", "high_fraction": "0.5", "wave_file": "",
     "height_type": "original", "sand_density": "2650",
     "water_density": "1025", "porosity": "0.4",
+    "k_significant": "0.39", "k_rms": "0.77",
     "tides": False, "low_tide": "0", "tidal_range": "0",
     "slr": False, "slr_amount": "2", "slr_years": "100", "slr_steps": False,
 }
@@ -99,7 +100,8 @@ class Session:
             raise ValueError("Sand density must be greater than water density")
         if not 0 <= porosity < 1:
             raise ValueError("Porosity must be at least 0 and less than 1")
-        return kind, sand, water, porosity
+        k = _number("K", g["k_" + kind], True)
+        return kind, sand, water, porosity, k
 
     def _apply(self, s, days):
         g = self.settings
@@ -127,7 +129,11 @@ class Session:
         transport = self._transport()
         s.HeightType = transport[0]
         if len(transport) > 1:
-            s.SandDensity, s.WaterDensity, s.Porosity = transport[1:]
+            s.SandDensity, s.WaterDensity, s.Porosity, k = transport[1:]
+            if s.HeightType == "significant":
+                s.KSignificant = k
+            else:
+                s.KRms = k
         water = tide, low, rng, slr, amount, years, stepped = self._water()
         s.DoTides, s.DoSLR = int(tide), int(slr)
         if tide or slr:
