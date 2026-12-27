@@ -486,7 +486,11 @@ function crestField(p, w) {
     const x = (i + 0.5) / width * nx - 0.5, low = Math.floor(x);
     return [low + 1, ...spline(x - low)];
   });
-  const angle = w.angle * Math.PI / 180;
+  // Offshore crest direction on the screen, and one crest with its gap, px
+  const angle = w.angle * Math.PI / 180, scaleX = p.w / nx, scaleY = p.h / p.rows;
+  const ex = Math.cos(angle) * scaleX, ey = Math.sin(angle) * scaleY, unity = Math.hypot(ex, ey);
+  const pitch = Math.max(80, Math.min(170, 3.4 * unit / 2 / Math.PI * deepLength(w.period) / map.cell
+    * scaleX * scaleY / unity));
   for (let j = 0; j < height; j++) {
     const y = Math.max(-0.5, p.top - (j + 0.5) / height * p.rows - 0.5), low = Math.floor(y);
     const [a, b, c, d] = spline(y - low);
@@ -494,7 +498,7 @@ function crestField(p, w) {
       + b * cell(i - 2, low) + c * cell(i - 2, low + 1) + d * cell(i - 2, Math.min(ny, low + 2))) / unit);
     columns.forEach(([i, e, f, g, h], x) => {
       at[j * width + x] = e * line[i] + f * line[i + 1] + g * line[i + 2] + h * line[i + 3];
-      along[j * width + x] = (x * Math.cos(angle) - j * Math.sin(angle)) / detail;
+      along[j * width + x] = (x * ex - j * ey) / unity / detail / pitch;
     });
   }
   for (let j = 0, i = 0; j < height; j++) {
@@ -511,19 +515,27 @@ function crestField(p, w) {
   return { image, c, pixels: c.createImageData(width, height), at, gap, along, thick: CREST * w.height };
 }
 
-const SINE = Float32Array.from({ length: 1024 }, (_, i) => Math.sin(i / 512 * Math.PI));
+const MIX = Float32Array.from({ length: 256 }, (_, i) => (i * 0.7548777 + i * i * 0.137) % 1);
 
-/* A bright crest line with a softly shaded back, thicker for a higher wave */
+/* Separate curved crests with gaps between them, thickest in the middle and
+   fading at the ends. A higher wave is thicker. Lengths vary for looks only. */
 function crests({ image, c, pixels, at, gap, along, thick }) {
-  const data = pixels.data;
+  const data = pixels.data, now = cycles;
   for (let i = 0, o = 0; i < at.length; i++, o += 4) {
-    const turn = at[i] - cycles, crest = Math.round(turn), away = (turn - crest) * gap[i];
-    const wide = Math.max(0.7, Math.min(thick, 0.3 * gap[i]));
-    // Real crests are uneven: the brightness varies slowly along each one.
-    const uneven = 0.72 + 0.28 * SINE[(along[i] * 2.3 + crest * 389) & 1023];
-    const near = away / wide, white = 0.95 * uneven * Math.exp(-near * near);
+    data[o + 3] = 0;
+    const turn = at[i] - now;
+    const crest = Math.round(turn);
+    const place = along[i] + 0.618034 * crest, part = Math.round(place);
+    const mix = MIX[(crest * 37 + part * 101) & 255];
+    const side = (place - part) / (0.32 + 0.16 * mix);   // -1 to 1 from end to end
+    const body = 1 - side * side;
+    if (body <= 0) continue;
+    const away = (turn - crest - 0.16 * (body - 0.5)) * gap[i];   // the middle runs ahead
+    const wide = Math.max(0.7, Math.min(thick, 0.3 * gap[i]) * (0.35 + 0.65 * body));
+    const strength = Math.min(1, 1.6 * body) * (0.65 + 0.35 * mix);
+    const near = away / wide, white = 0.95 * strength * Math.exp(-near * near);
     const back = away < 0 ? -away / (4 * wide) : 0;
-    const dark = back ? 0.45 * uneven * back * Math.exp(1 - back) * Math.max(0, 1 + 2 * (turn - crest)) : 0;
+    const dark = back ? 0.5 * strength * back * Math.exp(1 - back) * Math.max(0, 1 + 2 * (turn - crest)) : 0;
     const total = white + (1 - white) * dark, share = total ? white / total : 0;
     data[o] = 11 + 244 * share;
     data[o + 1] = 43 + 212 * share;
