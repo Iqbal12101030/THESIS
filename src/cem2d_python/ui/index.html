@@ -49,6 +49,7 @@
           <label for="wave_file">Angle, period, height records</label>
           <div class="file"><input id="wave_file" spellcheck="false" placeholder="Select a file"><button type="button" data-command="browse-wave">Browse</button></div>
         </div>
+        <button type="button" class="wide" id="open-transport">Sand transport settings</button>
       </fieldset>
       <fieldset>
         <legend>Water levels</legend>
@@ -88,6 +89,26 @@
 </main>
 <footer><span id="message"></span><span id="level"></span><span id="cursor"></span></footer>
 <dialog id="problem"><h2></h2><p></p><form method="dialog"><button class="primary">OK</button></form></dialog>
+<dialog id="transport">
+  <form method="dialog">
+    <h2>Sand transport settings</h2>
+    <label for="height_type">Wave height used</label>
+    <select id="height_type">
+      <option value="original">Original CEM2D formula</option>
+      <option value="significant">Significant wave height (Hs)</option>
+      <option value="rms">Root-mean-square wave height (Hrms)</option>
+    </select>
+    <div id="transport-values">
+      <div><label for="sand_density">Sand density</label><span class="unit" data-unit="kg/m³"><input id="sand_density" inputmode="decimal"></span></div>
+      <div><label for="water_density">Water density</label><span class="unit" data-unit="kg/m³"><input id="water_density" inputmode="decimal"></span></div>
+      <div><label for="porosity">Porosity (0–1)</label><span class="unit"><input id="porosity" inputmode="decimal"></span></div>
+      <div data-height="significant"><label for="k_significant">K for Hs</label><span class="unit"><input id="k_significant" inputmode="decimal"></span></div>
+      <div data-height="rms"><label for="k_rms">K for Hrms</label><span class="unit"><input id="k_rms" inputmode="decimal"></span></div>
+    </div>
+    <p id="transport-note"></p>
+    <div class="answer"><button type="submit" class="primary" value="ok">OK</button><button type="button" id="cancel-transport">Cancel</button></div>
+  </form>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>

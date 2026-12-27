@@ -88,6 +88,32 @@ class SessionTests(unittest.TestCase):
             model.advance_wave_cycle(direct, draw=model.rand_zero_to_one_executable)
         self.assertEqual(s.frame["elevation"], visualization.elevation_matrix(direct))
 
+    def test_transport_settings_reach_the_model(self):
+        s = self.session
+        s.load({"dem_path": str(self.dem)})
+        self.assertEqual(s.state.HeightType, "original")
+        chosen = {"height_type": "rms", "sand_density": "2600",
+                  "water_density": "1010", "porosity": "0.35", "k_rms": "0.5"}
+        s.run({"days": "2", **chosen})
+        self.finish()
+        self.assertEqual((s.state.HeightType, s.state.SandDensity,
+                          s.state.WaterDensity, s.state.Porosity, s.state.KRms),
+                         ("rms", 2600.0, 1010.0, 0.35, 0.5))
+        direct = model.create_state(12, 12, reference_version="executable")
+        direct.WaveIn, direct.StopAfter = 3, 1
+        direct.manual_height, direct.manual_period, direct.manual_angle = 0.9, 7.3, 45.0
+        direct.HeightType, direct.SandDensity = "rms", 2600.0
+        direct.WaterDensity, direct.Porosity, direct.KRms = 1010.0, 0.35, 0.5
+        model.load_dem(direct, s.dem)
+        while direct.counter < 2:
+            model.advance_wave_cycle(direct, draw=model.rand_zero_to_one_executable)
+        self.assertEqual(s.frame["elevation"], visualization.elevation_matrix(direct))
+        with self.assertRaisesRegex(ValueError, "Reload DEM"):
+            s.run({"k_rms": "0.6"})
+        s.run({"k_rms": "0.5"})
+        self.finish()
+        self.assertEqual(s.state.counter, 4)
+
     def test_every_requested_map_day_is_shown_in_order(self):
         s = self.session
         s.load({"dem_path": str(self.dem)})
@@ -132,7 +158,12 @@ class SessionTests(unittest.TestCase):
                       {"days": "5", "height": "-1"}, {"height": "nan"},
                       {"height": "0.9", "wave_mode": "file"},
                       {"wave_mode": "stochastic", "asymmetry": "2"},
-                      {"wave_mode": "manual", "tides": True, "tidal_range": "-1"}):
+                      {"wave_mode": "manual", "tides": True, "tidal_range": "-1"},
+                      {"tides": False, "height_type": "significant", "sand_density": "1000"},
+                      {"sand_density": "2650", "porosity": "1"},
+                      {"porosity": "0.4", "water_density": "x"},
+                      {"water_density": "1025", "k_significant": "0"},
+                      {"k_significant": "0.39", "height_type": "mean"}):
             with self.assertRaises(ValueError, msg=wrong):
                 s.run(wrong)
             self.assertFalse(s.running)
