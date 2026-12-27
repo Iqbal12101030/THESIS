@@ -406,7 +406,7 @@ def find_next_cell(s, x, y, z):
             s.BehindX = s.NextX
             s.BehindY = s.NextY - 1
             return
-
+    if getattr(s, "TurnBack", False): s.NextX, s.NextY, s.BehindX, s.BehindY = s.X[z-1], s.Y[z-1], max(0, s.X[z-1]-1), s.Y[z-1]  # tip of a one-cell-wide spit: go back
 
 def find_next_tide_cell(s, x, y, z):
     """Find next tide cell"""

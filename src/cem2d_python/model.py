@@ -508,24 +508,24 @@ def determine_angles(s):
 
 
 
-
 # Find if in shadow
 def find_if_in_shadow(s, xin, yin, shad_max):
     """Find if in shadow"""
     xcheck, ycheck, iteration = xin, yin, 1
-    while ycheck < shad_max and -1 < xcheck < s.pbEnd:
+    wrap = getattr(s, "HeightType", "original") != "original"   # the coast repeats, so follow the wave past the map edge (original CEM2D stops there)
+    while ycheck < shad_max and (wrap or -1 < xcheck < s.pbEnd):
         ydistance = iteration * s.ShadowStepDistance * math.cos(s.WaveAngle)
         ycheck = yin + round(ydistance)
         xdistance = -iteration * s.ShadowStepDistance * math.sin(s.WaveAngle)
         xcheck = xin + round(xdistance)
-        if ycheck >= s.ymax - 1 or xcheck >= s.pbEnd - 1:
+        if not 0 <= ycheck < s.ymax - 1 or (not wrap and not 0 <= xcheck < s.pbEnd - 1):
             return "n"
-        if ycheck < 0 or xcheck < 0:
+        if wrap and abs(xcheck - xin) >= s.xmax:   # one full length of the coast checked
             return "n"
-        if (s.AboveWater[xcheck][ycheck] == 1 and
+        if (s.AboveWater[xcheck % s.pbEnd][ycheck] == 1 and
                 ycheck + 1 > yin + s.AboveWater[xin][yin] +
                 abs(_divide(xcheck - xin, math.tan(s.WaveAngle))) and
-                -1 < xcheck < s.pbEnd - 1):
+                (wrap or -1 < xcheck < s.pbEnd - 1)):
             return "y"
         iteration += 1
     return "n"
@@ -1155,7 +1155,7 @@ def advance_morphology(s, draw=rand_zero_to_one):
     # STEP 3: prepare boundary and shoreline work data.
     periodic_boundary_copy(s)
     zero_vars(s)
-    s.FellOffArray, s.FindStart = "y", 1
+    s.FellOffArray, s.FindStart, s.TurnBack = "y", 1, False
     s.FellOffRockArray, s.FindRockStart = "y", 0
     # STEP 4: locate the shoreline
     if s.DoTides == 1:
@@ -1167,7 +1167,9 @@ def advance_morphology(s, draw=rand_zero_to_one):
             find_beach_cells(s, s.FindStart)
         s.FindStart += s.FindCellError
         if s.FindStart > s.pbEnd//2:
-            return False
+            if s.TurnBack or s.DoTides == 1:
+                return False
+            s.TurnBack, s.FindStart = True, 1   # original CEM2D stops here; search again, turning back at the tip of a one-cell-wide spit
     # STEP 5: call shadow_sweep(s) to store "y"/"n" for every shoreline point.
     shadow_sweep(s)
     determine_angles(s)
