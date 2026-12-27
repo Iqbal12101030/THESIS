@@ -31,6 +31,33 @@ function showSettings() {
   document.querySelectorAll("[data-if]").forEach(e => { e.hidden = !$(e.dataset.if).checked; });
 }
 
+/* Sand transport window */
+
+const TRANSPORT = ["height_type", "sand_density", "water_density", "porosity"];
+const NOTES = {
+  original: "Same formula and fixed values as the original CEM2D.",
+  significant: "Enter Hs as the wave height. Shore Protection Manual (1984), Eq. 4-44 with K = 0.39.",
+  rms: "Enter Hrms as the wave height. Shore Protection Manual (1984), Eq. 4-40 with K = 0.77.",
+};
+let kept;
+
+function showTransport() {
+  const type = $("height_type").value;
+  $("transport-note").textContent = NOTES[type];
+  for (const name of TRANSPORT.slice(1)) $(name).disabled = type === "original";
+}
+
+function openTransport() {
+  kept = TRANSPORT.map(name => $(name).value);
+  showTransport();
+  $("transport").returnValue = "";
+  $("transport").showModal();
+}
+
+function closeTransport() {
+  if ($("transport").returnValue !== "ok") TRANSPORT.forEach((name, i) => { $(name).value = kept[i]; });
+}
+
 /* Commands */
 
 function problem(title, text) {
@@ -313,6 +340,10 @@ async function start() {
   $("settings").addEventListener("submit", event => event.preventDefault());
   document.querySelectorAll("[data-command]").forEach(button =>
     button.addEventListener("click", () => command(button.dataset.command)));
+  $("open-transport").addEventListener("click", openTransport);
+  $("height_type").addEventListener("change", showTransport);
+  $("cancel-transport").addEventListener("click", () => $("transport").close());
+  $("transport").addEventListener("close", closeTransport);
   $("layers").addEventListener("change", draw);
   $("map").addEventListener("mousemove", hover);
   $("map").addEventListener("mouseleave", () => { $("cursor").textContent = ""; });

@@ -6,7 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from cem2d_python.model import PI, sed_trans
+from cem2d_python.model import G, PI, sed_trans
 
 
 def run_python(case):
@@ -53,6 +53,47 @@ class WaveTransportTests(unittest.TestCase):
         b = run_python((2, 0.0, "n", 0.5, 8.0, 1.7, 3))
         self.assertEqual(a[2], b[2])
         self.assertEqual(3 * a[5], b[5])
+
+    def test_original_formula_is_the_default(self):
+        case = (2, 0.0, "n", 0.5, 8.0, 1.7, 1)
+        volumes = [0.0] * 3
+        sed_trans(*case, [0.0] * 3, volumes, height_type="original",
+                  sand_density=2000.0, water_density=1000.0, porosity=0.1)
+        self.assertEqual(volumes[2], run_python(case)[5])
+
+    def test_shore_protection_manual_formulas(self):
+        # Expected values follow the printed equations, from the breaking wave.
+        def breaking_wave():
+            depth, period, height = 5.1, 8.0, 1.7
+            c0 = G * period / (2 * PI)
+            while True:
+                length = c0 * period * math.tanh(
+                    ((2 * PI / period) ** 2 * depth / G) ** 0.75) ** (2 / 3)
+                kh = 2 * PI * depth / length
+                group = length / period * 0.5 * (1 + 2 * kh / math.sinh(2 * kh))
+                angle = math.asin(length / period / c0 * math.sin(0.5))
+                h = height * math.sqrt(c0 / 2 * math.cos(0.5) / (group * math.cos(angle)))
+                if h > 0.4 * depth:
+                    return h, angle, group
+                depth -= 0.2
+        h, angle, group = breaking_wave()
+        for sand, water, porosity in ((2650.0, 1025.0, 0.4), (2700.0, 1010.0, 0.35)):
+            weight = (sand - water) * G * (1 - porosity)
+            flux = {"significant": 0.39 * 0.0884 * water * G ** 1.5 * h ** 2.5,
+                    "rms": 0.77 * water * G * h ** 2 / 16 * group}
+            for kind, value in flux.items():
+                for sign in (1, -1):
+                    volumes = [0.0] * 3
+                    sed_trans(2, 0.0, "n", sign * 0.5, 8.0, 1.7, 3, [0.0] * 3, volumes,
+                              height_type=kind, sand_density=sand,
+                              water_density=water, porosity=porosity)
+                    expected = value * math.sin(2 * angle) / weight * 86400 * 3
+                    self.assertTrue(math.isclose(volumes[2], expected, rel_tol=1e-12))
+
+    def test_unknown_height_type_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "height type"):
+            sed_trans(2, 0.0, "n", 0.5, 8.0, 1.7, 1, [0.0] * 3, [0.0] * 3,
+                      height_type="mean")
 
     def test_reject_outside_supported_domain(self):
         for period, height in [(0, 1), (8, 0), (8, -1), (math.nan, 1)]:

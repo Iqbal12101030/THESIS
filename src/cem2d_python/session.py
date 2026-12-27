@@ -16,6 +16,8 @@ DEFAULTS = {
     "days": "100", "map_interval": "5",
     "wave_mode": "manual", "height": "0.9", "period": "7.3", "angle": "45",
     "asymmetry": "0.5", "high_fraction": "0.5", "wave_file": "",
+    "height_type": "original", "sand_density": "2650",
+    "water_density": "1025", "porosity": "0.4",
     "tides": False, "low_tide": "0", "tidal_range": "0",
     "slr": False, "slr_amount": "2", "slr_years": "100", "slr_steps": False,
 }
@@ -58,7 +60,7 @@ class Session:
         self.phase, self.message = "empty", "Load a DEM to start"
         self.error = None
         self.error_id = 0
-        self._water_config = self._last_mode = None
+        self._water_config = self._transport_config = self._last_mode = None
         self._events = queue.Queue(maxsize=3)
         self._stop = threading.Event()
         self._worker = None
@@ -83,6 +85,22 @@ class Session:
         years = _whole("Sea-level rise years", g["slr_years"]) if slr else 1
         return tide, low, rng, slr, amount, years, g["slr_steps"] if slr else False
 
+    def _transport(self):
+        g = self.settings
+        kind = g["height_type"]
+        if kind not in ("original", "significant", "rms"):
+            raise ValueError("Unsupported wave height type")
+        if kind == "original":  # the original formula has fixed values
+            return (kind,)
+        sand = _number("Sand density", g["sand_density"], True)
+        water = _number("Water density", g["water_density"], True)
+        porosity = _number("Porosity", g["porosity"])
+        if sand <= water:
+            raise ValueError("Sand density must be greater than water density")
+        if not 0 <= porosity < 1:
+            raise ValueError("Porosity must be at least 0 and less than 1")
+        return kind, sand, water, porosity
+
     def _apply(self, s, days):
         g = self.settings
         mode = g["wave_mode"]
@@ -106,6 +124,10 @@ class Session:
         else:
             raise ValueError("Unsupported wave mode")
         s.StopAfter = s.counter + days - 1
+        transport = self._transport()
+        s.HeightType = transport[0]
+        if len(transport) > 1:
+            s.SandDensity, s.WaterDensity, s.Porosity = transport[1:]
         water = tide, low, rng, slr, amount, years, stepped = self._water()
         s.DoTides, s.DoSLR = int(tide), int(slr)
         if tide or slr:
@@ -162,6 +184,7 @@ class Session:
         }
         self.state = s
         self._water_config = water
+        self._transport_config = self._transport() if days is not None else None
         self._last_mode = self.settings["wave_mode"] if days is not None else None
         self._present(self._capture(s))
 
@@ -218,6 +241,8 @@ class Session:
             else:
                 if self._water() != self._water_config:
                     raise ValueError("Reload DEM before changing tides or sea-level rise")
+                if self._transport() != self._transport_config:
+                    raise ValueError("Reload DEM before changing the sand transport settings")
                 if self.settings["wave_mode"] != self._last_mode:
                     raise ValueError("Reload DEM before changing the wave type")
                 if s.DoSLR and self.settings["slr_steps"]:
