@@ -7,6 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
+import math
+import random
 import sys
 import unittest
 
@@ -47,61 +49,103 @@ class CoastalVisualizationTests(unittest.TestCase):
         self.assertEqual(v.range_for_elevations([[0.0] * 99 + [4.0]]),
                          (0.0, 4.0))
 
-    def test_shoreline_geometry_is_interpolated_without_invented_coast(self):
-        grid = [[y - 2.5 for y in range(7)] for x in range(5)]
-        segments = v.contour_segments(grid)
-        self.assertEqual(len(segments), 4)
-        for a, b in segments:
-            self.assertAlmostEqual(a[1], 2.5)
-            self.assertAlmostEqual(b[1], 2.5)
-        first = v.contour_segments(grid, 1.0)
-        self.assertTrue(all(abs(p[1] - 3.5) < 1e-12
-                            for seg in first for p in seg))
-        self.assertEqual(v.contour_segments([[10.0] * 7 for _ in range(5)]),
-                         [])
-        self.assertEqual(v.contour_segments([[-10.0] * 7 for _ in range(5)]),
-                         [])
+    @staticmethod
+    def on_map(curves, nx, ny):
+        return [p for curve in curves for p in curve
+                if 0 < p[0] < nx and 0 < p[1] < ny]
 
-    def test_waterline_traces_only_ocean_connected_wet_cells(self):
+    @staticmethod
+    def rounded(curve, steps=8):
+        """Points of the curve that the window draws."""
+        for i, (bx, by) in enumerate(curve):
+            ax, ay = curve[i - 1]
+            cx, cy = curve[(i + 1) % len(curve)]
+            for k in range(steps):
+                t = k / steps
+                a, c = (1 - t) ** 2 / 2, t ** 2 / 2
+                yield (a * ax + (1 - a - c) * bx + c * cx,
+                       a * ay + (1 - a - c) * by + c * cy)
+
+    def test_shoreline_lies_on_the_sides_of_the_land_cells(self):
+        field = [[-2.0 if y >= 3 else 1.0 for y in range(7)] for _ in range(5)]
+        curves = v.shoreline_curves(field)
+        self.assertEqual(sorted(self.on_map(curves, 5, 7)),
+                         [(x + 0.5, 3.0) for x in range(5)])
+        self.assertEqual(v.shoreline_curves([[-10.0] * 7 for _ in range(5)]), [])
+        dry = v.shoreline_curves([[10.0] * 7 for _ in range(5)])
+        self.assertEqual(self.on_map(dry, 5, 7), [])
+
+    def test_smooth_shoreline_keeps_every_cell_on_its_own_side(self):
+        draw = random.Random(1)
+        for _ in range(40):
+            nx, ny = 9, 12
+            field = [[1.0 if y < 3 or (y < 10 and draw.random() < 0.5) else -1.0
+                      for y in range(ny)] for _ in range(nx)]
+            sea = v.sea_cells(field)
+            curves = [list(self.rounded(c)) for c in v.shoreline_curves(field)]
+            for x in range(nx):
+                for y in range(ny):
+                    crossings = sum(
+                        (a[1] > y + 0.5) != (b[1] > y + 0.5) and x + 0.5 < a[0] +
+                        (y + 0.5 - a[1]) / (b[1] - a[1]) * (b[0] - a[0])
+                        for c in curves for a, b in zip(c, c[1:] + c[:1]))
+                    self.assertEqual(crossings % 2 == 0, sea[x][y], (x, y))
+
+    def test_smooth_shoreline_stays_within_a_quarter_cell(self):
+        # A step, a one-cell spit and an island.
+        field = [[1.0 if y < (3 if x < 4 else 5) or (x == 7 and y < 9)
+                  or (x, y) == (2, 7) else -1.0 for y in range(12)]
+                 for x in range(10)]
+        sea = v.sea_cells(field)
+        sides = [(x, y + 1, x + 1, y + 1) for x in range(10) for y in range(11)
+                 if sea[x][y] != sea[x][y + 1]]
+        sides += [(x + 1, y, x + 1, y + 1) for x in range(9) for y in range(12)
+                  if sea[x][y] != sea[x + 1][y]]
+        for curve in v.shoreline_curves(field):
+            for x, y in self.rounded(curve):
+                if 0 < x < 10 and 0 < y < 12:
+                    gap = min(math.hypot(x - min(max(x, a), c), y - min(max(y, b), d))
+                              for a, b, c, d in sides)
+                    self.assertLessEqual(gap, 0.25 + 1e-9)
+
+    def test_shoreline_traces_only_ocean_connected_wet_cells(self):
         # North is seaward; the small isolated landward depression is not sea.
         field = [[-3.0 if y >= 5 else 2.0 for y in range(9)]
                  for _ in range(9)]
         field[4][2] = -1.0
         original = [col[:] for col in field]
-        raw = v.contour_segments(field, 0.0)
-        marine = v.sea_connected_waterline(field, 0.0)
-        self.assertGreater(len(raw), len(marine))
-        self.assertTrue(marine)
-        self.assertTrue(all(p[1] >= 4 for seg in marine for p in seg))
+        self.assertFalse(v.sea_cells(field)[4][2])
+        # The colors still show it as water, with its own outline.
+        water = v.land_outlines([[z < 0 for z in col] for col in field])
+        self.assertIn((4.5, 2.0), self.on_map(water, 9, 9))
+        marine = self.on_map(v.shoreline_curves(field), 9, 9)
+        self.assertEqual({y for _, y in marine}, {5.0})
         self.assertEqual(field, original, "display filtering must not mutate DEM")
 
         # A reversed coast must still have a seaward-connected shoreline.
         flipped = [col[::-1] for col in field]
-        other = v.sea_connected_waterline(flipped, 0.0)
-        self.assertTrue(other)
-        self.assertTrue(all(p[1] <= 4 for seg in other for p in seg))
+        other = self.on_map(v.shoreline_curves(flipped), 9, 9)
+        self.assertEqual({y for _, y in other}, {4.0})
 
-    def test_waterline_follows_the_water_level(self):
+    def test_shoreline_follows_the_water_level(self):
         field = [[-2.0 if y >= 4 else 1.0 for y in range(8)]
                  for _ in range(6)]
-        coastal = v.sea_connected_waterline(field, 0.0)
-        raised = v.sea_connected_waterline(field, 1.5)
-        self.assertTrue(coastal)
-        self.assertEqual(raised, [])
+        self.assertTrue(self.on_map(v.shoreline_curves(field, 0.0), 6, 8))
+        self.assertEqual(v.shoreline_curves(field, 1.5), [])
         # No submerged cell at either cross-shore edge => no defensible
         # ocean-connected shoreline; do not display inland-only contours.
         isolated = [[-1.0 if x == 3 and y == 3 else 2.0
                      for y in range(8)] for x in range(8)]
-        self.assertEqual(v.sea_connected_waterline(isolated), [])
+        self.assertEqual(self.on_map(v.shoreline_curves(isolated), 8, 8), [])
 
     def test_coastline_focus_and_full_domain(self):
-        coast = [((2.0, 137.5), (3.0, 137.7))]
-        low, high = v.shoreline_window(200, coast)
+        coast = [[(2.0, 137.5), (3.0, 137.7), (-1.0, 20.0)]]
+        low, high = v.shoreline_window(53, 200, coast)
         self.assertLess(low, 137.5)
         self.assertGreater(high, 137.7)
         self.assertGreaterEqual(high-low, 36)
-        self.assertLess(high-low, 200)
-        self.assertEqual(v.shoreline_window(200, []), (0.0, 200.0))
+        self.assertLess(high-low, 60)
+        self.assertEqual(v.shoreline_window(53, 200, []), (0.0, 200.0))
 
     def test_missing_optional_crs_is_silent(self):
         with TemporaryDirectory() as folder:
@@ -142,7 +186,7 @@ class CoastalVisualizationTests(unittest.TestCase):
             self.assertIn("N", v.corner_text(*corners["SW"]))
 
     def test_core_renderer_import_does_not_require_tk_or_third_party(self):
-        self.assertTrue(callable(v.contour_segments))
+        self.assertTrue(callable(v.shoreline_curves))
         self.assertTrue(callable(v.elevation_matrix))
         self.assertTrue(callable(v.geographic_corners))
 

@@ -183,8 +183,8 @@ class Session:
         water = self._apply(s, days) if days is not None else None
         model.load_dem(s, self.dem)
         initial = viz.elevation_matrix(s)
-        coast = viz.sea_connected_waterline(initial, viz.LAND_MIN)
-        first, last = map(int, viz.shoreline_window(s.ymax, coast))
+        coast = viz.shoreline_curves(initial, viz.LAND_MIN)
+        first, last = map(int, viz.shoreline_window(s.xmax, s.ymax, coast))
         # Limits come from the initial DEM, so colors stay comparable in time.
         self.terrain = {
             "nx": s.xmax, "ny": s.ymax, "cell": s.CellWidth, "coast": coast,
@@ -203,12 +203,14 @@ class Session:
         """Copy completed model data; the window never reads worker arrays."""
         elevation = viz.elevation_matrix(state)
         level = float(state.WaterLevel)
+        dry = level + max(0.0, float(state.WDThreshold))
         return {
             "elevation": elevation,
             "counter": state.counter,
             "water_level": level,
-            "waterline": viz.sea_connected_waterline(
-                elevation, level + max(0.0, float(state.WDThreshold))),
+            "shoreline": viz.shoreline_curves(elevation, dry),
+            "land": viz.land_outlines([[z < dry for z in column]
+                                       for column in elevation]),
         }
 
     def _present(self, frame):
@@ -390,13 +392,14 @@ class Session:
                 return data
             t, f = self.terrain, self.frame
             focus = tuple(map(int, viz.shoreline_window(
-                t["ny"], t["coast"], f["waterline"])))
+                t["nx"], t["ny"], t["coast"], f["shoreline"])))
             values = array.array("d", (z for column in f["elevation"] for z in column))
             if sys.byteorder == "big":
                 values.byteswap()
             data["map"] = {
                 "nx": t["nx"], "ny": t["ny"], "cell": t["cell"],
-                "initial": t["coast"], "current": f["waterline"],
+                "initial": t["coast"], "current": f["shoreline"],
+                "land": f["land"],
                 "level": f["water_level"], "limits": t["limits"],
                 "rows": {"focus": focus, "full": (0, t["ny"])},
                 "corners": {"focus": self._corners(*focus),
