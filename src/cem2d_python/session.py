@@ -16,12 +16,15 @@ DEFAULTS = {
     "days": "100", "map_interval": "5",
     "wave_mode": "manual", "height": "0.9", "period": "7.3", "angle": "45",
     "asymmetry": "0.5", "high_fraction": "0.5", "wave_file": "",
-    "height_type": "original", "sand_density": "2650",
-    "water_density": "1025", "porosity": "0.4",
-    "k_significant": "0.39", "k_rms": "0.77",
+    "height_type": "significant", "sand_density": "", "water_density": "",
+    "porosity": "", "k_significant": "", "k_rms": "",
     "tides": False, "low_tide": "0", "tidal_range": "0",
     "slr": False, "slr_amount": "2", "slr_years": "100", "slr_steps": False,
 }
+
+# Used when a sand transport box is empty (Shore Protection Manual, 1984)
+CERC = {"sand_density": "2650", "water_density": "1025", "porosity": "0.4",
+        "k_significant": "0.39", "k_rms": "0.77"}
 
 
 def _number(name, text, positive=False):
@@ -87,7 +90,8 @@ class Session:
         return tide, low, rng, slr, amount, years, g["slr_steps"] if slr else False
 
     def _transport(self):
-        g = self.settings
+        g = {**self.settings, **{name: self.settings[name] or value
+                                 for name, value in CERC.items()}}
         kind = g["height_type"]
         if kind not in ("original", "significant", "rms"):
             raise ValueError("Unsupported wave height type")
