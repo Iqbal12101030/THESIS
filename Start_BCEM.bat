@@ -3,9 +3,9 @@ setlocal
 cd /d "%~dp0"
 where py >nul 2>nul
 if not errorlevel 1 (
-    py -3 -m src.cem2d_python.gui
+    py -3 -m src.bcem.gui
 ) else (
-    python -m src.cem2d_python.gui
+    python -m src.bcem.gui
 )
 if errorlevel 1 (
     echo.

@@ -1,4 +1,4 @@
-"""Tests for the source differences recovered from the supplied CEM2D.exe.
+"""Tests for the source differences recovered from the supplied executable.
 
 These are source-equivalence checks, not evidence that unknown historical .NET
 clock seeds or all executable/UI behavior have been reconstructed.
@@ -12,9 +12,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from test_cem2d_core import ROOT
-from test_cem2d_supporting import sample_dem
-from cem2d_python import io, model, runtime
+from test_core import ROOT
+from test_supporting import sample_dem
+from bcem import io, model, runtime
 
 
 class CompiledExecutableSourceTests(unittest.TestCase):
@@ -85,7 +85,7 @@ class CompiledExecutableSourceTests(unittest.TestCase):
             for profile, flags in (("archive", []), ("executable", ["--executable-reference"])):
                 with self.subTest(profile=profile):
                     result = subprocess.run(
-                        [sys.executable, "-m", "src.cem2d_python", str(source),
+                        [sys.executable, "-m", "src.bcem", str(source),
                          "--steps", "3", "--height", "0.9", "--period", "7.3",
                          "--angle", "45", "--slr", "2", "--slr-years", "100",
                          "--csharp-ticks", str(ticks), "--output", str(output), *flags],

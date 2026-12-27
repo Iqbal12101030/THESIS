@@ -27,4 +27,4 @@ jobs:
           command -v xvfb-run
           python -c "import tkinter"
       - name: Run numerical and desktop regression tests
-        run: python -m unittest discover -s tests -p 'test_cem2d*.py' -v
+        run: python -m unittest discover -s tests -p 'test_*.py' -v

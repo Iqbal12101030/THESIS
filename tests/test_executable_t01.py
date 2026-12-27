@@ -1,4 +1,4 @@
-"""Check early morphology against T_01 output of the actual decompiled CEM2D.exe.
+"""Check early morphology against T_01 output of the actual decompiled executable.
 
 The 45 sampled cells were transcribed from the user's ORIGINAL OUTPUT_FILES/DEM_File_0.dat
 after cropping its doubled domain to central 53 columns. The actual binary
@@ -12,8 +12,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from test_cem2d_core import ROOT
-from cem2d_python import io, model
+from test_core import ROOT
+from bcem import io, model
 
 
 class ExecutableT01FirstCheckpoint(unittest.TestCase):
@@ -23,7 +23,7 @@ class ExecutableT01FirstCheckpoint(unittest.TestCase):
             points = [(int(r["row"]), int(r["col"]), float(r["expected"]))
                       for r in csv.DictReader(f)]
         self.assertEqual(len(points), 45)
-        source = ROOT / "data/cem2d-quickstart/DEM_Example.txt.gz"
+        source = ROOT / "data/example/DEM_Example.txt.gz"
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "DEM_Example.txt"
             with gzip.open(source, "rb") as f:

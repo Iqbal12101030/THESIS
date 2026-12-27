@@ -1,6 +1,6 @@
 """Executable-backed 151-update / 16-checkpoint full DEM regression.
 
-Expected hashes were calculated from the user's *original CEM2D.exe* T_01
+Expected hashes were calculated from the user's *original executable* T_01
 DEM_File_0.dat ... DEM_File_150.dat, cropped from 106 padded columns
 to the central 53 columns. The data are rounded to 1e-7 model units before
 hashing, independently of Python's plain-text formatting. Every one of the
@@ -15,8 +15,8 @@ import struct
 import tempfile
 import unittest
 
-from test_cem2d_core import ROOT
-from cem2d_python import io, model
+from test_core import ROOT
+from bcem import io, model
 
 EXPECTED_CSHARP = {
     0: "abe4c62c0161af76618fd6cf2a6bcda12dd5b145c383944734f9c16f468f76ac",
@@ -48,7 +48,7 @@ def _hash_center_dem(state):
 
 class FullExecutableT01RegressionTests(unittest.TestCase):
     def test_all_16_csharp_dem_checkpoints_after_151_updates(self):
-        original = ROOT / "data/cem2d-quickstart/DEM_Example.txt.gz"
+        original = ROOT / "data/example/DEM_Example.txt.gz"
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "DEM_Example.txt"
             with gzip.open(original, "rb") as source:

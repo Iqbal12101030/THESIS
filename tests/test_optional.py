@@ -1,10 +1,10 @@
-"""test cem2d optional"""
+"""test optional"""
 import copy
 from types import SimpleNamespace
 import unittest
 
-from test_cem2d_core import make_state
-from cem2d_python import optional as o
+from test_core import make_state
+from bcem import optional as o
 
 EXTRA = {
     "int": "MaxFillCell TimeToSweepFullBeach LookDist OWType OWflag drawIndex",

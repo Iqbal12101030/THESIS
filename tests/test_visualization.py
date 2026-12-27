@@ -1,7 +1,7 @@
 """Independent, GUI-free checks of scientifically correct coastline display.
 
 These checks must pass without Tk or pyproj; both are optional
-for testing or georeferenced display. No numerical CEM2D code is modified.
+for testing or georeferenced display. No numerical model code is modified.
 """
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,8 +10,8 @@ from unittest.mock import patch
 import sys
 import unittest
 
-from test_cem2d_core import ROOT
-from cem2d_python import model, visualization as v
+from test_core import ROOT
+from bcem import model, visualization as v
 
 
 class CoastalVisualizationTests(unittest.TestCase):

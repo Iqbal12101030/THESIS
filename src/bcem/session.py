@@ -93,9 +93,9 @@ class Session:
         g = {**self.settings, **{name: self.settings[name] or value
                                  for name, value in CERC.items()}}
         kind = g["height_type"]
-        if kind not in ("original", "significant", "rms"):
+        if kind not in ("komar", "significant", "rms"):
             raise ValueError("Unsupported wave height type")
-        if kind == "original":  # the original formula has fixed values
+        if kind == "komar":  # the Komar formula has fixed values
             return (kind,)
         sand = _number("Sand density", g["sand_density"], True)
         water = _number("Water density", g["water_density"], True)

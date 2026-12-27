@@ -1,10 +1,10 @@
-# Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
+# Copyright 2019 Chloe Leach (GNU GPL v3). Modified version, see README.md.
 # License: ../../LICENSE
 """grid"""
 
 def _grid_at(grid, x, y):
     if x < 0 or y < 0:
-        raise IndexError("CEM2D grid index outside domain")
+        raise IndexError("Grid index outside domain")
     return grid[x][y]
 
 

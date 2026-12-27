@@ -1,4 +1,4 @@
-"""test cem2d author grid"""
+"""test author grid"""
 import gzip
 import hashlib
 import math
@@ -7,13 +7,13 @@ import random
 import tempfile
 import unittest
 
-from test_cem2d_core import ROOT, m
-from cem2d_python import io
+from test_core import ROOT, m
+from bcem import io
 
 
 class AuthorGridTests(unittest.TestCase):
     def test_author_grid_30_steps(self):
-        raw=gzip.decompress((ROOT/"data/cem2d-quickstart/DEM_Example.txt.gz").read_bytes())
+        raw=gzip.decompress((ROOT/"data/example/DEM_Example.txt.gz").read_bytes())
         self.assertEqual(hashlib.md5(raw).hexdigest(),"a40ff9bc80990109457dd23b89369409")
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/"dem.asc"

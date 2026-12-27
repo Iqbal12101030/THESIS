@@ -1,4 +1,4 @@
-"""test cem2d core"""
+"""test core"""
 import copy
 import math
 from pathlib import Path
@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from cem2d_python import model as m
+from bcem import model as m
 
 METHODS = {
     "DetermineAngles": m.determine_angles,

@@ -11,11 +11,11 @@ from unittest.mock import patch
 import urllib.error
 import urllib.request
 
-from test_cem2d_core import ROOT
-from test_cem2d_supporting import sample_dem
-from cem2d_python import gui, io, model, session, visualization
+from test_core import ROOT
+from test_supporting import sample_dem
+from bcem import gui, io, model, session, visualization
 
-EXAMPLE = ROOT / "data" / "cem2d-quickstart" / "DEM_Example.txt.gz"
+EXAMPLE = ROOT / "data" / "example" / "DEM_Example.txt.gz"
 
 
 def wait_for(condition, seconds=15):
@@ -75,11 +75,11 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(s.state.counter, 5)
 
     def test_window_run_equals_direct_model_run(self):
-        # The window starts on the CERC formula; the original CEM2D is a choice.
+        # The window starts on the CERC formula; the Komar formula is a choice.
         dem, _ = io.read_dem(EXAMPLE)
         s = self.session
         for chosen, height_type in (({}, "significant"),
-                                    ({"height_type": "original"}, "original")):
+                                    ({"height_type": "komar"}, "komar")):
             with self.subTest(height_type=height_type):
                 s.load({"dem_path": str(EXAMPLE), **chosen})
                 s.run({"days": "20"})

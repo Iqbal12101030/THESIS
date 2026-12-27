@@ -1,4 +1,4 @@
-# Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
+# Copyright 2019 Chloe Leach (GNU GPL v3). Modified version, see README.md.
 # License: ../../LICENSE
 """model"""
 
@@ -14,7 +14,7 @@ from .state import allocate_arrays
 from .io import real_wave_in
 
 PI = 3.141592654
-G = struct.unpack("f", struct.pack("f", 9.81))[0]  # gravity = 9.81 m/s2 (stored as 9.8100004, as in the original CEM2D)
+G = struct.unpack("f", struct.pack("f", 9.81))[0]  # gravity = 9.81 m/s2 (stored as 9.8100004)
 
 
 
@@ -40,7 +40,7 @@ def create_state(xmax, ymax, cell_width=100, initial_depth=10, init_beach=25,
         raise ValueError("Reference version must be 'archive' or 'executable'")
     executable = reference_version == "executable"
     if xmax < 6 or ymax < 5:
-        raise ValueError("Grid is too small for CEM2D boundary/search routines")
+        raise ValueError("Grid is too small for the boundary/search routines")
     s = SimpleNamespace(xmax=xmax, ymax=ymax, pbEnd=2*xmax,   #  pbEnd = periodic boundary end which means width of 2*map in column number
                         xDisplayStart=xmax//2, xDisplayEnd=(3*xmax)//2,
                         MaxBeachLength=xmax*ymax,
@@ -100,7 +100,7 @@ def create_state(xmax, ymax, cell_width=100, initial_depth=10, init_beach=25,
                         manual_angle=45.0 if executable else 0.0,  # wave direction (degrees)
                         manual_period=7.3 if executable else 8.0,  # wave period (s)
                         manual_height=0.9 if executable else 1.7,  # wave height (m)
-                        HeightType="original",                     # wave height used: "original", "significant" or "rms"
+                        HeightType="komar",                        # wave height used: "komar", "significant" or "rms"
                         SandDensity=2650.0,                        # density of sand grains (kg/m3)
                         WaterDensity=1025.0,                       # density of sea water (kg/m3)
                         Porosity=0.4,                              # share of empty space in the sand (0 to 1)
@@ -260,7 +260,7 @@ def configure_water_levels(s, low_tide=0.0, high_water_height=0.0,
         inc = s.HighWaterHeight / rate
         # inc             = water level change in one step (m)
         # HighWaterHeight = tidal range, height of high tide above low tide (m)
-        # rate            = steps from low tide to high tide, 4380 is the original CEM2D value
+        # rate            = steps from low tide to high tide, 4380 is the original value
 
 
 
@@ -400,7 +400,7 @@ def find_wave_angle(s, draw=rand_zero_to_one):
 
 
     if s.WaveIn not in (0, 1, 2, 3):
-        raise ValueError(f"Unsupported CEM2D wave mode: {s.WaveIn}")
+        raise ValueError(f"Unsupported wave mode: {s.WaveIn}")
     return angle
 
 
@@ -512,7 +512,7 @@ def determine_angles(s):
 def find_if_in_shadow(s, xin, yin, shad_max):
     """Find if in shadow"""
     xcheck, ycheck, iteration = xin, yin, 1
-    wrap = getattr(s, "HeightType", "original") != "original"   # the coast repeats, so follow the wave past the map edge (original CEM2D stops there)
+    wrap = getattr(s, "HeightType", "komar") != "komar"   # the coast repeats, so follow the wave past the map edge (the Komar option stops there)
     while ycheck < shad_max and (wrap or -1 < xcheck < s.pbEnd):
         ydistance = iteration * s.ShadowStepDistance * math.cos(s.WaveAngle)
         ycheck = yin + round(ydistance)
@@ -619,13 +619,13 @@ def find_average_shoreface(s):
 def _raise_positive(base, exponent):
     if base > 0:
         return math.pow(base, exponent)
-    raise ValueError("CEM2D Raise requires a positive base in this port")
+    raise ValueError("Raise requires a positive base")
 
 
 # Wave transformation and sediment transport
 def sed_trans(i, shore_angle, max_t, wave_angle, period, offshore_wave_height,
               time_step_value, angle_1, volume_across_border, k_break=0.4,
-              height_type="original", sand_density=2650.0,
+              height_type="komar", sand_density=2650.0,
               water_density=1025.0, porosity=0.4, k_significant=0.39, k_rms=0.77):
     """Wave transformation and sediment transport"""
     if not (math.isfinite(period) and period > 0 and
@@ -639,7 +639,7 @@ def sed_trans(i, shore_angle, max_t, wave_angle, period, offshore_wave_height,
 
     h = 3 * H0           # starting water depth (m), 3 times the wave height
     refract_step = 0.2   # depth is reduced by this much each time (m)
-    rho = 1020.0         # density of sea water (kg/m3), original CEM2D value
+    rho = 1020.0         # density of sea water (kg/m3), value used by Komar (1998)
 
 
 
@@ -727,16 +727,16 @@ def sed_trans(i, shore_angle, max_t, wave_angle, period, offshore_wave_height,
 
 
     # CERC formula (alongshore sand transport)
-    if height_type == "original":
+    if height_type == "komar":
         Q[i] = abs(1.1 * rho * (G ** 1.5) * (H ** 2.5) * math.cos(angle) * math.sin(angle) * time_step_value)
     # Q     = sand moved along the coast across border i in one step (m3)
-    # 1.1   = fixed number from the original CEM2D code, its reason is not given in the code or the paper
+    # 1.1   = fixed number of Komar (1998), Eq. 9.6b, p. 392, for root-mean-square breaking wave height (Hrms)
     # rho   = 1020 = density of sea water (kg/m3)
     # G     = 9.81 = gravity (m/s2)
     # H     = wave height where the wave breaks (m)
     # angle = angle between the breaking wave and the coast (radians)
     # time_step_value = number of days in one step
-    # 1.1 * rho * G ** 1.5 = 34,474 = K, the calibration coefficient in the CEM2D paper (Leach et al. 2021, Eq. 1)
+    # 1.1 * rho * G ** 1.5 = 34,474 = K, the calibration coefficient (Leach et al. 2021, Eq. 1)
 
     # CERC formula with the wave energy flux P (Shore Protection Manual 1984, Vol. 1)
     else:
@@ -748,7 +748,7 @@ def sed_trans(i, shore_angle, max_t, wave_angle, period, offshore_wave_height,
             P = 2 * (n * C) * (E / 4 * math.sin(2 * angle))                          # Eq. 4-40, p. 4-94
             K = k_rms                                                                # standard value 0.77, p. 4-96
         else:
-            raise ValueError("Wave height type must be 'original', 'significant' or 'rms'")
+            raise ValueError("Wave height type must be 'komar', 'significant' or 'rms'")
         Q[i] = abs(K * P / ((sand_density - water_density) * G * (1 - porosity)) * 86400 * time_step_value)   # Eq. 4-49, p. 4-96
     # P            = wave energy flux along the coast (W per m of coast)
     # K            = CERC coefficient, one value for each height type (no unit)
@@ -770,8 +770,8 @@ def determine_sed_transport(s):
 
     # Wave breaking number: wave breaks when height > k_break * depth
     k_break = 0.5 if getattr(s, "reference_version", "archive") == "executable" else 0.4
-    # 0.5 = original CEM2D program (CEM2D.exe)
-    # 0.4 = original CEM2D 2019 source code
+    # 0.5 = original program
+    # 0.4 = original 2019 source code
 
 
 
@@ -804,7 +804,7 @@ def determine_sed_transport(s):
                 sed_trans(i, used, max_t, s.WaveAngle, s.Period, s.OffShoreWvHt,
                           s.TimeStepValue, s.Angle_1, s.VolumeAcrossBorder,
                           k_break=k_break,
-                          height_type=getattr(s, "HeightType", "original"), sand_density=getattr(s, "SandDensity", 2650.0),
+                          height_type=getattr(s, "HeightType", "komar"), sand_density=getattr(s, "SandDensity", 2650.0),
                           water_density=getattr(s, "WaterDensity", 1025.0), porosity=getattr(s, "Porosity", 0.4),
                           k_significant=getattr(s, "KSignificant", 0.39), k_rms=getattr(s, "KRms", 0.77))
     direction[0] = direction[1]
@@ -1026,7 +1026,7 @@ def _landslide_cell(s, x, y):
 
     # Critical slope rule (Leach et al. 2021, Eq. 3)
     critical_height = 1.01   # sand slides when the height difference between two cells is more than this (m)
-    for n in range(3):       # checks the first 3 of the 4 neighbours, as in the original CEM2D
+    for n in range(3):       # checks the first 3 of the 4 neighbours, as in the original code
         nx, ny = neighbors[n]
         height[n] = max(0.0, s.TElevationDomain[x][y] - s.TElevationDomain[nx][ny])
         stable[n] = max(0.0, (height[n] - critical_height) / 2)
@@ -1072,8 +1072,8 @@ def oops_im_landsliding(s):
 
     # How often sliding is checked (steps)
     interval = 50 if getattr(s, "reference_version", "archive") == "executable" else 10
-    # 50 = original CEM2D program (CEM2D.exe)
-    # 10 = original CEM2D 2019 source code
+    # 50 = original program
+    # 10 = original 2019 source code
 
 
 
@@ -1169,7 +1169,7 @@ def advance_morphology(s, draw=rand_zero_to_one):
         if s.FindStart > s.pbEnd//2:
             if s.TurnBack or s.DoTides == 1:
                 return False
-            s.TurnBack, s.FindStart = True, 1   # original CEM2D stops here; search again, turning back at the tip of a one-cell-wide spit
+            s.TurnBack, s.FindStart = True, 1   # the original code stops here; search again, turning back at the tip of a one-cell-wide spit
     # STEP 5: call shadow_sweep(s) to store "y"/"n" for every shoreline point.
     shadow_sweep(s)
     determine_angles(s)
