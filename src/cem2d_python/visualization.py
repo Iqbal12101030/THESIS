@@ -48,29 +48,6 @@ def range_for_elevations(elevation, bottom=0, top=None):
             limit([v for v in values if v >= LAND_MIN]))
 
 
-def _interpolate(stops, fraction):
-    fraction = max(0.0, min(1.0, fraction))
-    for (x0, c0), (x1, c1) in zip(stops, stops[1:]):
-        if fraction <= x1:
-            blend = (fraction - x0) / (x1 - x0)
-            return tuple(round(a + blend * (b - a)) for a, b in zip(c0, c1))
-    return stops[-1][1]
-
-
-def color_for_elevation(elevation, minimum, maximum, water_level=0.0):
-    """Blue for cells under water; tan/brown for land above the water level."""
-    if not math.isfinite(elevation):
-        return "#dedede"
-    height = elevation - water_level
-    if height < LAND_MIN:
-        span = max(0.0, water_level - minimum)
-        rgb = _interpolate(SEA_STOPS, -height / span if span else 0.0)
-    else:
-        span = max(0.0, maximum - water_level)
-        rgb = _interpolate(LAND_STOPS, height / span if span else 0.0)
-    return "#{:02x}{:02x}{:02x}".format(*rgb)
-
-
 def contour_segments(elevation, level=0.0):
     """Interpolated isoline segments (x,y measured in grid cell-centre units).
 
@@ -165,10 +142,8 @@ def sea_connected_waterline(elevation, level=0.0):
     return contour_segments(display_field, level)
 
 
-def shoreline_window(ny, *segment_sets, focus=True):
+def shoreline_window(ny, *segment_sets):
     """Display viewport in cross-shore cell-edge units [0,ny]."""
-    if not focus:
-        return 0.0, float(ny)
     samples = [p[1] for segments in segment_sets for segment in segments
                for p in segment]
     if not samples:

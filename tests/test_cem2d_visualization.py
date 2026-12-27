@@ -26,14 +26,9 @@ class CoastalVisualizationTests(unittest.TestCase):
         self.assertEqual(domain, [[1750.0, 1742.0], [1755.5, 1749.0]])
 
     def test_bathymetry_and_land_have_distinct_palettes(self):
-        limits = (-20.0, 14.0)
-        for z in (-20, -5, -0.001, 0, 0.004):
-            color = v.color_for_elevation(z, *limits)
-            red, green, blue = (int(color[i:i+2], 16) for i in (1, 3, 5))
+        for _, (red, green, blue) in v.SEA_STOPS:
             self.assertGreater(blue, red, "Bathymetry must be rendered in blue")
-        for z in (v.LAND_MIN, 2, 8, 14):
-            color = v.color_for_elevation(z, *limits)
-            red, green, blue = (int(color[i:i+2], 16) for i in (1, 3, 5))
+        for _, (red, green, blue) in v.LAND_STOPS:
             self.assertGreater(red, green, "Land should be earth-toned")
             self.assertGreater(green, blue, "Land should not be green")
 
@@ -47,22 +42,10 @@ class CoastalVisualizationTests(unittest.TestCase):
         self.assertTrue(-60 <= low <= -55 and 135 <= high <= 140, (low, high))
         low, high = v.range_for_elevations(dem, 121, 161)
         self.assertTrue(-19 <= low <= -18 and 19 <= high <= 20, (low, high))
-        self.assertNotEqual(v.color_for_elevation(1, low, high),
-                            v.color_for_elevation(10, low, high))
         # Uniform, one-sided and mostly zero terrain remain drawable.
         self.assertEqual(v.range_for_elevations([[3.0, 3.0]]), (0.0, 3.0))
         self.assertEqual(v.range_for_elevations([[0.0] * 99 + [4.0]]),
                          (0.0, 4.0))
-
-    def test_colors_split_water_and_land_at_the_model_water_level(self):
-        limits = (-10.0, 5.0)
-
-        def is_water(z, level):
-            color = v.color_for_elevation(z, *limits, level)
-            return int(color[5:], 16) > int(color[1:3], 16)
-        for level in (-1.5, 0.0, 1.115, 4.0, 20.0):
-            for z in (-9.0, -1.0, 0.0, 0.4, 1.1, 1.13, 4.5, 30.0):
-                self.assertEqual(is_water(z, level), z < level + v.LAND_MIN, (z, level))
 
     def test_shoreline_geometry_is_interpolated_without_invented_coast(self):
         grid = [[y - 2.5 for y in range(7)] for x in range(5)]
@@ -118,8 +101,6 @@ class CoastalVisualizationTests(unittest.TestCase):
         self.assertGreater(high, 137.7)
         self.assertGreaterEqual(high-low, 36)
         self.assertLess(high-low, 200)
-        self.assertEqual(v.shoreline_window(200, coast, focus=False),
-                         (0.0, 200.0))
         self.assertEqual(v.shoreline_window(200, []), (0.0, 200.0))
 
     def test_missing_optional_crs_is_silent(self):

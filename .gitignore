@@ -7,9 +7,7 @@ __pycache__/
 .venv/
 venv/
 
-# Generated outputs and local study datasets
-data/raw/
-data/processed/
+# Generated outputs
 outputs/
 results/
 *.log
@@ -17,18 +15,8 @@ results/
 # Private local settings
 .env
 .env.*
-!.env.example
 
-# Archived third-party desktop packages (never commit)
-desktop/CEM2D_QuickStart/
-desktop/downloads/
-
-# IDE, OS and Windows build files
-.vs/
-**/bin/
-**/obj/
-*.user
-*.suo
+# Editor and system files
 .vscode/
 .idea/
 .DS_Store
