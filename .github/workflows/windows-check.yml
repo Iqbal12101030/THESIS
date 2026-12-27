@@ -1,0 +1,42 @@
+name: Windows ZIP check
+on:
+  push:
+    branches: [claude/project-thread-ofms81]
+permissions:
+  contents: read
+jobs:
+  zip:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download and extract ZIP
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/zipball/${{ github.sha }} > cp.zip
+          mkdir "My folder" && cd "My folder" && 7z x ../cp.zip > /dev/null && mv * CP && ls -la CP
+      - name: Open and close BCEM
+        shell: pwsh
+        run: |
+          $p = Start-Process cmd -ArgumentList '/c','Start_BCEM.bat' -WorkingDirectory "My folder/CP" -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          $null = $p.Handle
+          Start-Sleep 25
+          $e = Get-CimInstance Win32_Process -Filter "name='msedge.exe'" | Where-Object CommandLine -Match '--app=http://127.0.0.1'
+          if (-not $e) { cat out.txt, err.txt; throw 'No BCEM window' }
+          if ($p.HasExited) { throw 'BCEM stopped early' }
+          "Window opened"
+          Get-Process msedge | Stop-Process -Force
+          if (-not $p.WaitForExit(30000)) { throw 'BCEM did not stop' }
+          "Exit code $($p.ExitCode)"; cat out.txt, err.txt
+          if ($p.ExitCode) { exit 1 }
+      - name: Run_Tests.bat
+        shell: cmd
+        run: |
+          cd "My folder\CP"
+          call Run_Tests.bat < nul > ..\t.txt 2>&1
+          type ..\t.txt
+          findstr /x "OK" ..\t.txt
