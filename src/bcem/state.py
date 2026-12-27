@@ -27,3 +27,13 @@ def allocate_arrays(s, ymax):
             setattr(s, name, [default]*s.MaxBeachLength)
     s.WaveProb, s.WaveMax = [0.0]*36, [0.0]*36
     s.SourceX, s.SourceY, s.SinkX, s.SinkY = [], [], [], []
+
+
+def prepare(s):
+    """Use the quick NumPy forms of the slow loops. False if NumPy is not installed."""
+    try:
+        from . import fast
+    except ImportError:
+        return False
+    fast.use(s)
+    return True

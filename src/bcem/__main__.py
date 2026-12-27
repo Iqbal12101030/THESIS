@@ -6,6 +6,7 @@ from pathlib import Path
 
 from . import io, model
 from .runtime import SeedReplay
+from .state import prepare
 
 
 def main(argv=None):
@@ -73,6 +74,7 @@ def main(argv=None):
         parser.error("The archived default requires 100 m cells")
     s = model.create_state(len(dem), len(dem[0]),
                            reference_version="executable" if args.executable_reference else "archive")
+    prepare(s)
     s.StopAfter = args.steps - 1
     if args.wave_log:
         # Explicit CLI instrumentation is independent of the historical GUI default.
