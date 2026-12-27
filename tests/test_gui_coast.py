@@ -1,6 +1,7 @@
 """BCEM window tests: real simulations through the same requests the page sends."""
 import base64
 import json
+import math
 from pathlib import Path
 import struct
 import tempfile
@@ -141,6 +142,22 @@ class SessionTests(unittest.TestCase):
         self.finish()
         self.assertEqual([day for day, _ in shown], [0, 3, 6, 9, 12])
         self.assertGreater(shown[-1][1] - shown[0][1], 0.35, "Frames were not animated")
+
+    def test_map_waves_are_the_model_waves(self):
+        s = self.session
+        for profile in ("archive", "executable"):
+            s.load({"dem_path": str(self.dem), "profile": profile})
+            self.assertIsNone(s.snapshot()["map"]["wave"])
+        s.run({"days": "1", "height": "1.2", "period": "9", "angle": "-30"})
+        first = s.frame["wave"]
+        self.finish()
+        for wave in (first, s.snapshot()["map"]["wave"]):
+            self.assertAlmostEqual(wave["angle"], -30)
+            self.assertEqual((wave["period"], wave["height"]), (9, 1.2))
+        s.load({"wave_mode": "stochastic"})
+        s.run({"days": "2"})
+        self.finish()
+        self.assertEqual(s.frame["wave"]["angle"], math.degrees(s.state.WaveAngle))
 
     def test_pause_finishes_the_current_day(self):
         s = self.session

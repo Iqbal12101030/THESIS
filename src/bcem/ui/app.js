@@ -138,6 +138,10 @@ function receive(data) {
     draw();
   }
   showStatus();
+  if (status.running && !moving) {
+    clock = performance.now();
+    moving = requestAnimationFrame(moveWaves);
+  }
 }
 
 /* Map */
@@ -323,7 +327,8 @@ function draw() {
   const [c, width, height] = canvas("map");
   const [bottom, top] = view.rows;
   const p = plot = { x0: 67, y0: 11, w: width - 98, h: height - 66, bottom, top, rows: top - bottom };
-  if (p.w < 100 || p.h < 80) { plot = null; return; }
+  const [lines] = canvas("lines");
+  if (p.w < 100 || p.h < 80) { plot = null; drawWaves(); return; }
   c.fillStyle = "#0f2a3d";
   c.fillRect(p.x0 - FRAME, p.y0 - FRAME, p.w + 2 * FRAME, p.h + 2 * FRAME);
   c.save();
@@ -336,11 +341,112 @@ function draw() {
   c.clip(place(map.land), "evenodd");
   c.drawImage(terrain(view, false), p.x0, p.y0, p.w, p.h);
   c.restore();
-  if ($("show-initial").checked) shoreline(c, place(map.initial), "#ed122e");
-  if ($("show-current").checked) shoreline(c, place(map.current), "#6326bc");
-  corners(c, p, map.corners[name]);
   c.restore();
   axes(c, p);
+
+  const current = place(map.current);
+  p.sea = new Path2D(current);   // everything outside the land that borders the sea
+  p.sea.rect(p.x0 - 2 * p.w, p.y0 - 2 * p.h, 5 * p.w, 5 * p.h);
+  drawWaves();
+
+  lines.beginPath();
+  lines.rect(p.x0, p.y0, p.w, p.h);
+  lines.clip();
+  if ($("show-initial").checked) shoreline(lines, place(map.initial), "#ed122e");
+  if ($("show-current").checked) shoreline(lines, current, "#6326bc");
+  corners(lines, p, map.corners[name]);
+}
+
+/* Waves: crests of the model's offshore wave, for display only.
+   Direction: the model's wave angle. Spacing: deep-water wavelength g T^2 / 2 pi,
+   enlarged by one factor for the whole map. Thickness: wave height, on its own scale. */
+
+const CREST = 2.5;      // crest thickness, px per metre of wave height
+const SPACING = 0.5;    // px per metre of wavelength, before rounding the factor
+const SPEED = 4;        // times faster than real waves, relative to their spacing
+const HOLD = 1500, FADE = 400;   // shortest time one wave stays, and its fade, ms
+let moving = 0, clock = 0, cycles = 0, wave = null, last = null, since = -HOLD;
+
+const sameWave = (a, b) => a === b || Boolean(a && b)
+  && a.angle === b.angle && a.period === b.period && a.height === b.height;
+
+function moveWaves(now) {
+  if (wave) cycles += SPEED * Math.min(100, now - clock) / 1000 / wave.period;
+  clock = now;
+  moving = status.running ? requestAnimationFrame(moveWaves) : 0;
+  drawWaves();
+}
+
+function drawWaves() {
+  const now = performance.now();
+  if (!sameWave(wave, map.wave) && (!status.running || !wave || now - since >= HOLD)) {
+    last = status.running ? wave : null;
+    wave = map.wave;
+    since = now;
+  }
+  const [c] = canvas("waves"), p = plot;
+  const factor = p && wave && wave.height > 0.001 ? enlargement(p, wave) : 0;
+  $("wave").textContent = factor
+    ? `Waves ${wave.height.toFixed(2)} m, ${wave.period.toFixed(1)} s, ${Math.round(wave.angle) || 0}° (spacing ×${factor})` : "";
+  if (!p) return;
+  c.beginPath();
+  c.rect(p.x0, p.y0, p.w, p.h);
+  c.clip();
+  c.clip(p.sea, "evenodd");
+  const fade = status.running ? Math.min(1, (now - since) / FADE) : 1;
+  if (last && fade < 1) crests(c, p, last, 1 - fade);
+  if (wave) crests(c, p, wave, last ? fade : 1);
+}
+
+const wavelength = w => 9.81 * w.period ** 2 / (2 * Math.PI);
+const pixels = p => [p.w / (map.nx * map.cell), p.h / (p.rows * map.cell)];   // px per metre
+
+function enlargement(p, w) {
+  const [across, up] = pixels(p), scale = Math.sqrt(across * up);
+  return Math.max(1, Math.round(SPACING / scale), Math.ceil(8 / scale / wavelength(w)));
+}
+
+function crests(c, p, w, strength) {
+  if (w.height <= 0.001) return;
+  const [across, up] = pixels(p), angle = w.angle * Math.PI / 180;
+  const length = wavelength(w) * enlargement(p, w);
+  // One wavelength along the wave direction, and the direction of the crest, in px
+  const dx = Math.sin(angle) * length * across, dy = Math.cos(angle) * length * up;
+  let ex = Math.cos(angle) * across, ey = -Math.sin(angle) * up;
+  const unit = Math.hypot(ex, ey);
+  ex /= unit;
+  ey /= unit;
+  const gap = Math.abs(dx * ey - dy * ex);   // px between crests
+  const thick = Math.min(CREST * w.height, 0.45 * gap);
+  const long = Math.max(150, 5 * gap), pitch = 1.1 * long;
+  const cx = p.x0 + p.w / 2, cy = p.y0 + p.h / 2, reach = Math.hypot(p.w, p.h) / 2 + long;
+  const front = new Path2D(), back = new Path2D();
+  // Forward normal of the crest
+  const nx = -ey, ny = ex, slide = dx * ex + dy * ey;
+  const count = Math.ceil(reach / gap);
+  for (let k = -count; k <= count; k++) {
+    const row = k - Math.floor(cycles), at = k + cycles - Math.floor(cycles);
+    const shift = ((row * 0.618034) % 1) * pitch + slide * at;
+    const first = Math.ceil((-reach - shift) / pitch), end = (reach - shift) / pitch;
+    for (let m = first; m <= end; m++) {
+      const along = shift + m * pitch;
+      const x = cx + nx * gap * at + ex * along, y = cy + ny * gap * at + ey * along;
+      const tip = s => [x + s * ex * long / 2, y + s * ey * long / 2];
+      const side = d => [x + nx * d, y + ny * d];
+      front.moveTo(...tip(-1));
+      front.quadraticCurveTo(...side(thick), ...tip(1));
+      front.quadraticCurveTo(...side(-thick), ...tip(-1));
+      back.moveTo(...tip(-1));
+      back.quadraticCurveTo(...side(-thick), ...tip(1));
+      back.quadraticCurveTo(...side(-Math.min(5 * thick, 0.9 * gap)), ...tip(-1));
+    }
+  }
+  c.globalAlpha = strength;
+  c.fillStyle = "#0b2b6644";   // trough behind the crest
+  c.fill(back);
+  c.fillStyle = "#ffffffd9";
+  c.fill(front);
+  c.globalAlpha = 1;
 }
 
 function scale({ limits, min, max }) {
