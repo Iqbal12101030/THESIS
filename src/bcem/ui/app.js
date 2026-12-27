@@ -347,7 +347,7 @@ function draw() {
   const current = place(map.current);
   p.sea = new Path2D(current);   // everything outside the land that borders the sea
   p.sea.rect(p.x0 - 2 * p.w, p.y0 - 2 * p.h, 5 * p.w, 5 * p.h);
-  drawn.clear();
+  seas.clear();
   drawWaves();
 
   lines.beginPath();
@@ -358,25 +358,28 @@ function draw() {
   corners(lines, p, map.corners[name]);
 }
 
-/* Waves: crests of the model's offshore wave, for display only.
-   The crests bend and close up over the seabed of the map (linear wave theory).
-   The model itself refracts waves in sed_trans, not here. */
+/* Waves: a natural-looking sea, for display only, not a wave calculation.
+   Soft swell offshore and broken white foam near the shore. The swell travels
+   along the wave angle, a longer period gives more space between the waves, and
+   a higher wave gives stronger swell and a wider foam zone. */
 
-const CREST = 2.2;      // crest thickness, px per metre of wave height
-const SPACING = 0.5;    // px per metre of deep-water wavelength between drawn crests
-const PACE = 3;         // a crest reaches the place of the next one in period / PACE seconds
+const SPACE = 6;        // px between waves per second of period
+const PACE = 3;         // a wave reaches the place of the next one in period / PACE seconds
+const TURN = 140;       // distance from the shore where the waves start to turn to it, px
 const HOLD = 1500, FADE = 400;   // shortest time one wave stays, and its fade, ms
+const FRAME_MS = 30;    // shortest time between two drawings of the sea
 let moving = 0, clock = 0, cycles = 0, wave = null, last = null, since = -HOLD;
-let drawn = new Map();
+let seas = new Map();
 
 const sameWave = (a, b) => a === b || Boolean(a && b)
   && a.angle === b.angle && a.period === b.period && a.height === b.height;
 const visible = w => Boolean(w) && w.height > 0.001 && Math.abs(w.angle) <= 90;
 
 function moveWaves(now) {
+  moving = status.running ? requestAnimationFrame(moveWaves) : 0;
+  if (moving && now - clock < FRAME_MS) return;
   if (wave) cycles += PACE * Math.min(100, now - clock) / 1000 / wave.period;
   clock = now;
-  moving = status.running ? requestAnimationFrame(moveWaves) : 0;
   drawWaves();
 }
 
@@ -387,10 +390,8 @@ function drawWaves() {
     wave = map.wave;
     since = now;
   }
-  const every = p && visible(wave) ? drawnEvery(p, wave) : 0;
-  $("wave").textContent = every
-    ? `Waves ${wave.height.toFixed(2)} m, ${wave.period.toFixed(1)} s, ${Math.round(wave.angle) || 0}°`
-      + (every > 1 ? ` (1 of every ${every} drawn)` : "") : "";
+  $("wave").textContent = visible(wave)
+    ? `Waves ${wave.height.toFixed(2)} m, ${wave.period.toFixed(1)} s, ${Math.round(wave.angle) || 0}°` : "";
   const [c] = canvas("waves");
   if (!p) return;
   c.beginPath();
@@ -401,145 +402,141 @@ function drawWaves() {
   if (fade === 1) last = null;
   for (const [w, strength] of [[last, 1 - fade], [wave, fade]]) {
     if (!visible(w)) continue;
-    if (!drawn.has(w)) drawn.set(w, crestField(p, w));
+    if (!seas.has(w)) seas.set(w, prepareSea(p, w));
     c.globalAlpha = strength;
-    c.drawImage(crests(drawn.get(w)), p.x0, p.y0, p.w, p.h);
+    c.drawImage(paintSea(seas.get(w)), p.x0, p.y0, p.w, p.h);
   }
-  for (const w of drawn.keys()) if (w !== wave && w !== last) drawn.delete(w);
+  for (const w of seas.keys()) if (w !== wave && w !== last) seas.delete(w);
 }
 
-const deepLength = period => 9.81 * period ** 2 / (2 * Math.PI);
-
-function drawnEvery(p, w) {
-  const scale = Math.sqrt(p.w / map.nx * p.h / p.rows) / map.cell;   // px per metre
-  return Math.max(1, Math.round(SPACING / scale), Math.ceil(12 / scale / deepLength(w.period)));
-}
-
-/* Wave number k from the depth: (2 pi / T)^2 = g k tanh(k depth) */
-function waveNumber(period, depth) {
-  const deep = 2 * Math.PI / deepLength(period);
-  let k = deep / Math.sqrt(Math.tanh(deep * depth));
-  for (let i = 0; i < 4; i++) {
-    const t = Math.tanh(k * depth);
-    k -= (k * t - deep) / (t + k * depth * (1 - t * t));
-  }
-  return k;
-}
-
-/* Wave phase at every cell, from the offshore row toward the coast: the steepness
-   of the phase equals k (eikonal equation, fast sweeping). The sides are periodic,
-   as in the model. Land counts as very shallow water. */
-function wavePhase(w) {
-  const { nx, ny, cell, z, level } = map, size = nx * ny;
-  let depth = Float64Array.from(z, v => Math.max(0.5, level - v));
-  for (let pass = 0; pass < 2; pass++) {   // soften the steps between cells
-    const from = depth;
-    depth = from.map((v, i) => {
-      const y = i % ny, x = i - y;
-      const up = Math.min(ny - 1, y + 1), down = Math.max(0, y - 1);
-      const left = (x + size - ny) % size, right = (x + ny) % size;
-      return (4 * v + 2 * (from[x + up] + from[x + down] + from[left + y] + from[right + y])
-        + from[left + up] + from[left + down] + from[right + up] + from[right + down]) / 16;
-    });
-  }
-  const rise = depth.map(d => cell * waveNumber(w.period, d));
-  const slope = cell * 2 * Math.PI / deepLength(w.period) * Math.sin(w.angle * Math.PI / 180);
-  const around = slope * nx, phase = new Float64Array(size).fill(Infinity);
-  for (let x = 0; x < nx; x++) phase[x * ny + ny - 1] = slope * x;
-  for (let round = 0, change = 1; round < 20 && change > 1e-3; round++) {
-    change = 0;
-    for (let i = 0; i < 2 * nx; i++) {
-      const x = i < nx ? i : 2 * nx - 1 - i, at = x * ny;
-      for (let j = 1; j < 2 * ny - 1; j++) {
-        const y = j < ny ? ny - 1 - j : j - ny + 1;
-        if (y === ny - 1) continue;
-        const a = Math.min(x ? phase[at - ny + y] : phase[size - ny + y] - around,
-          x < nx - 1 ? phase[at + ny + y] : phase[y] + around);
-        const b = Math.min(phase[at + y + 1], y ? phase[at + y - 1] : Infinity);
-        const k = rise[at + y], gap = Math.abs(a - b);
-        const value = gap < k ? (a + b + Math.sqrt(2 * k * k - gap * gap)) / 2 : Math.min(a, b) + k;
-        if (value < phase[at + y]) {
-          change = Math.max(change, Math.min(1, phase[at + y] - value));
-          phase[at + y] = value;
-        }
+/* Smooth random texture, 256 x 256, repeating, 0 to 1 */
+const NOISE = (() => {
+  let seed = 7;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const sum = new Float32Array(65536);
+  for (const [cells, weight] of [[16, 0.4], [32, 0.3], [64, 0.2], [128, 0.1]]) {
+    const grid = Float32Array.from({ length: cells * cells }, random), size = 256 / cells;
+    const smooth = f => f * f * (3 - 2 * f);
+    for (let y = 0; y < 256; y++) {
+      const j = Math.floor(y / size), v = smooth(y / size - j), below = (j + 1) % cells;
+      for (let x = 0; x < 256; x++) {
+        const i = Math.floor(x / size), u = smooth(x / size - i), right = (i + 1) % cells;
+        sum[y * 256 + x] += weight * ((1 - v) * ((1 - u) * grid[j * cells + i] + u * grid[j * cells + right])
+          + v * ((1 - u) * grid[below * cells + i] + u * grid[below * cells + right]));
       }
     }
   }
-  return { phase, around };
+  return sum.map(v => Math.max(0, Math.min(1, (v - 0.5) * 2 + 0.5)));
+})();
+const noise = (x, y) => NOISE[((y & 255) << 8) | (x & 255)];
+function softNoise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j;
+  return (1 - v) * ((1 - u) * noise(i, j) + u * noise(i + 1, j))
+    + v * ((1 - u) * noise(i, j + 1) + u * noise(i + 1, j + 1));
 }
+const WAVE = Float32Array.from({ length: 1024 }, (_, i) => Math.cos(i / 512 * Math.PI));
 
-/* Phase, crest spacing and position along the crest for every pixel of the sea */
-function crestField(p, w) {
-  const { nx, ny } = map, { phase, around } = wavePhase(w);
-  const detail = Math.min(1, Math.sqrt(300000 / (p.w * p.h)));
-  const width = Math.round(p.w * detail), height = Math.round(p.h * detail);
-  const unit = 2 * Math.PI * drawnEvery(p, w);
-  const at = new Float32Array(width * height), gap = at.slice(), along = at.slice();
-  const cell = (x, y) => {
-    const turn = Math.floor(x / nx);
-    const value = r => phase[(x - turn * nx) * ny + r] + turn * around;
-    return y < 0 ? 2 * value(0) - value(1) : y >= ny ? 2 * value(ny - 1) - value(ny - 2) : value(y);
+/* Distance from the shore in px, on a grid of 4 px */
+function shoreDistance(p) {
+  const width = Math.ceil(p.w / 4) + 1, height = Math.ceil(p.h / 4) + 1;
+  const mask = document.createElement("canvas");
+  mask.width = width;
+  mask.height = height;
+  const c = mask.getContext("2d");
+  c.scale(0.25, 0.25);
+  c.translate(-p.x0, -p.y0);
+  c.fill(p.sea, "evenodd");
+  const pixels = c.getImageData(0, 0, width, height).data;
+  let distance = new Float32Array(width * height);
+  for (let i = 0; i < distance.length; i++) distance[i] = pixels[4 * i + 3] > 127 ? 1e4 : 0;
+  const pass = (from, to, by) => {
+    for (let i = from; i !== to; i += by) {
+      const x = i % width, y = (i - x) / width;
+      for (const [dx, dy, far] of [[-by, 0, 4], [0, -by, 4], [-by, -by, 5.66], [by, -by, 5.66]]) {
+        if (x + dx >= 0 && x + dx < width && y + dy >= 0 && y + dy < height) {
+          distance[i] = Math.min(distance[i], distance[i + dx + dy * width] + far);
+        }
+      }
+    }
   };
-  const spline = f => [(1 - f) ** 3 / 6, (3 * f ** 3 - 6 * f * f + 4) / 6,
-    (-3 * f ** 3 + 3 * f * f + 3 * f + 1) / 6, f ** 3 / 6];
-  const columns = Array.from({ length: width }, (_, i) => {
-    const x = (i + 0.5) / width * nx - 0.5, low = Math.floor(x);
-    return [low + 1, ...spline(x - low)];
-  });
-  // Offshore crest direction on the screen, and one crest with its gap, px
-  const angle = w.angle * Math.PI / 180, scaleX = p.w / nx, scaleY = p.h / p.rows;
-  const ex = Math.cos(angle) * scaleX, ey = Math.sin(angle) * scaleY, unity = Math.hypot(ex, ey);
-  const pitch = Math.max(80, Math.min(170, 3.4 * unit / 2 / Math.PI * deepLength(w.period) / map.cell
-    * scaleX * scaleY / unity));
-  for (let j = 0; j < height; j++) {
-    const y = Math.max(-0.5, p.top - (j + 0.5) / height * p.rows - 0.5), low = Math.floor(y);
-    const [a, b, c, d] = spline(y - low);
-    const line = Array.from({ length: nx + 4 }, (_, i) => (a * cell(i - 2, low - 1)
-      + b * cell(i - 2, low) + c * cell(i - 2, low + 1) + d * cell(i - 2, Math.min(ny, low + 2))) / unit);
-    columns.forEach(([i, e, f, g, h], x) => {
-      at[j * width + x] = e * line[i] + f * line[i + 1] + g * line[i + 2] + h * line[i + 3];
-      along[j * width + x] = (x * ex - j * ey) / unity / detail / pitch;
+  pass(0, distance.length, 1);
+  pass(distance.length - 1, -1, -1);
+  for (let round = 0; round < 6; round++) {   // round off the corners
+    const from = distance;
+    distance = from.map((v, i) => {
+      const x = i % width, y = (i - x) / width;
+      return (2 * v + from[x ? i - 1 : i] + from[x < width - 1 ? i + 1 : i]
+        + from[y ? i - width : i] + from[y < height - 1 ? i + width : i]) / 6;
     });
   }
-  for (let j = 0, i = 0; j < height; j++) {
-    for (let x = 0; x < width; x++, i++) {
-      const dx = x ? at[i] - at[i - 1] : at[i + 1] - at[i];
-      const dy = j ? at[i] - at[i - width] : at[i + width] - at[i];
-      gap[i] = 1 / Math.max(1e-6, Math.hypot(dx, dy) * detail);
-    }
-  }
+  return (x, y) => {
+    const i = Math.floor(x / 4), j = Math.floor(y / 4), u = x / 4 - i, v = y / 4 - j, at = j * width + i;
+    return (1 - v) * ((1 - u) * distance[at] + u * distance[at + 1])
+      + v * ((1 - u) * distance[at + width] + u * distance[at + width + 1]);
+  };
+}
+
+/* Everything that stays the same while one wave moves over one map */
+function prepareSea(p, w) {
+  const detail = Math.min(1, Math.sqrt(380000 / (p.w * p.h)));
+  const width = Math.round(p.w * detail), height = Math.round(p.h * detail);
   const image = document.createElement("canvas");
   image.width = width;
   image.height = height;
-  const c = image.getContext("2d");
-  return { image, c, pixels: c.createImageData(width, height), at, gap, along, thick: CREST * w.height };
+  const c = image.getContext("2d"), pixels = c.createImageData(width, height);
+  const far = shoreDistance(p), gap = Math.max(10, SPACE * w.period);
+  // Three wave trains of slightly different angle and spacing, as in a real sea
+  const trains = [[0, 1], [0.23, 0.78], [-0.2, 1.3]].map(([turn, size]) => {
+    const angle = w.angle * Math.PI / 180 + turn;
+    return [Math.sin(angle) / gap / size, Math.cos(angle) / gap / size];
+  });
+  const cos = Math.cos(w.angle * Math.PI / 180), sin = Math.sin(w.angle * Math.PI / 180);
+  const surf = Math.min(120, 24 + 30 * w.height);
+  const spots = new Float32Array(8 * width * height);
+  const [[a0, b0], [a1, b1], [a2, b2]] = trains;
+  let end = 0;
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      const x = i / detail, y = j / detail, d = far(x, y);
+      if (d <= 0.5) continue;
+      const bend = d < TURN ? 1.3 * (TURN - d) ** 2 / (2 * TURN) / gap : 0;
+      const uneven = 0.4 * (softNoise(x * 0.22, y * 0.22) - 0.5) + bend;   // no ruler-straight waves
+      spots[end++] = j * width + i;
+      spots[end++] = x;
+      spots[end++] = y;
+      spots[end++] = d;
+      spots[end++] = x * cos - y * sin;
+      spots[end++] = a0 * x + b0 * y + uneven;
+      spots[end++] = a1 * x + b1 * y + uneven;
+      spots[end++] = a2 * x + b2 * y + uneven;
+    }
+  }
+  return { image, c, pixels, spots: spots.subarray(0, end), surf, gap,
+    swell: Math.min(1, 0.35 + 0.4 * w.height) };
 }
 
-const MIX = Float32Array.from({ length: 256 }, (_, i) => (i * 0.7548777 + i * i * 0.137) % 1);
-
-/* Separate curved crests with gaps between them, thickest in the middle and
-   fading at the ends. A higher wave is thicker. Lengths vary for looks only. */
-function crests({ image, c, pixels, at, gap, along, thick }) {
-  const data = pixels.data, now = cycles;
-  for (let i = 0, o = 0; i < at.length; i++, o += 4) {
-    data[o + 3] = 0;
-    const turn = at[i] - now;
-    const crest = Math.round(turn);
-    const place = along[i] + 0.618034 * crest, part = Math.round(place);
-    const mix = MIX[(crest * 37 + part * 101) & 255];
-    const side = (place - part) / (0.32 + 0.16 * mix);   // -1 to 1 from end to end
-    const body = 1 - side * side;
-    if (body <= 0) continue;
-    const away = (turn - crest - 0.16 * (body - 0.5)) * gap[i];   // the middle runs ahead
-    const wide = Math.max(0.7, Math.min(thick, 0.3 * gap[i]) * (0.35 + 0.65 * body));
-    const strength = Math.min(1, 1.6 * body) * (0.65 + 0.35 * mix);
-    const near = away / wide, white = 0.95 * strength * Math.exp(-near * near);
-    const back = away < 0 ? -away / (4 * wide) : 0;
-    const dark = back ? 0.5 * strength * back * Math.exp(1 - back) * Math.max(0, 1 + 2 * (turn - crest)) : 0;
-    const total = white + (1 - white) * dark, share = total ? white / total : 0;
-    data[o] = 11 + 244 * share;
-    data[o + 1] = 43 + 212 * share;
-    data[o + 2] = 102 + 153 * share;
+function paintSea({ image, c, pixels, spots, surf, gap, swell }) {
+  const data = pixels.data, now = cycles, drift = now * gap;
+  for (let s = 0; s < spots.length; s += 8) {
+    const x = spots[s + 1], y = spots[s + 2], d = spots[s + 3], along = spots[s + 4];
+    const turn = spots[s + 5] - now;
+    const level = 0.55 * WAVE[(turn * 1024) & 1023]
+      + 0.3 * WAVE[((spots[s + 6] - now * 1.13) * 1024) & 1023]
+      + 0.3 * WAVE[((spots[s + 7] - now * 0.88) * 1024) & 1023];
+    let white = level > 0 ? 0.34 * swell * level * level : 0;
+    const dark = level < 0 ? -0.3 * swell * level : 0;
+    if (d < surf) {
+      const crest = Math.ceil(turn), behind = crest - turn;   // 0 at the front, 1 at the next wave
+      const inside = Math.min(1, 1.6 * (1 - d / surf));
+      const breaks = Math.max(0, Math.min(1, 3 * (softNoise(along * 0.3 + crest * 71, crest * 53) - 0.55 + 0.4 * inside)));
+      const lace = noise(x * 2.1, y * 2.1 - drift * 0.6);
+      const foam = behind < 0.16 ? 1 : Math.max(0, (lace - 0.35 - 0.5 * behind) * 2.4);
+      white = Math.max(white, 0.95 * inside * breaks * foam);
+    }
+    const total = white + (1 - white) * dark, share = total ? white / total : 0, o = 4 * spots[s];
+    data[o] = 8 + 247 * share;
+    data[o + 1] = 34 + 221 * share;
+    data[o + 2] = 74 + 181 * share;
     data[o + 3] = 255 * total;
   }
   c.putImageData(pixels, 0, 0);

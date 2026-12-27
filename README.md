@@ -14,7 +14,7 @@ BCEM is a modified Python version of CEM2D (Leach et al., 2021).
 4. Select **Browse** to choose an elevation grid, then **Load DEM**. An example is in `data/example`.
 5. Choose the simulation duration and map interval, then select **Run**.
 
-BCEM opens in its own Microsoft Edge window and works without internet. Closing the window stops BCEM. The map shows the initial and current shorelines, with distances in km. While a simulation runs, the offshore waves of the model move over the sea: line direction shows the wave angle, spacing the period and thickness the height. On a large map only some of the waves are drawn, as noted below it. The waves bend over the seabed by linear wave theory; this is for display and does not enter the model. **Pause** finishes the current calculation safely. **Save DEM** exports the simulated grid.
+BCEM opens in its own Microsoft Edge window and works without internet. Closing the window stops BCEM. The map shows the initial and current shorelines, with distances in km. While a simulation runs, waves move over the sea along the wave angle, with more space between them for a longer period. They are drawn to look natural and are not a wave calculation. **Pause** finishes the current calculation safely. **Save DEM** exports the simulated grid.
 
 ## Input
 
