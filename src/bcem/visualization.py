@@ -7,6 +7,7 @@ model's current water level (tide and sea-level rise), as the model
 does. Wave height never changes the colors.
 """
 import math
+from collections import deque
 from pathlib import Path
 
 
@@ -48,111 +49,100 @@ def range_for_elevations(elevation, bottom=0, top=None):
             limit([v for v in values if v >= LAND_MIN]))
 
 
-def contour_segments(elevation, level=0.0):
-    """Interpolated isoline segments (x,y measured in grid cell-centre units).
+def sea_cells(elevation, level=0.0):
+    """Cells below level that connect by their sides to the offshore boundary.
 
-    Unlike one shoreline height per column, marching squares preserves
-    headlands, islands and multiple shoreline branches. An ambiguous saddle
-    is connected consistently; no invented geographic location is inferred.
+    Isolated inland depressions are not part of the sea. The seaward edge is
+    inferred only when one cross-shore edge has more submerged cells; equally
+    wet edges are both retained.
     """
     nx = len(elevation)
-    if nx < 2:
-        return []
-    ny = len(elevation[0])
-    if ny < 2 or any(len(col) != ny for col in elevation):
-        raise ValueError("DEM must be a rectangular grid of at least 2x2")
-    result = []
-    for x in range(nx - 1):
-        for y in range(ny - 1):
-            values = (elevation[x][y], elevation[x + 1][y],
-                      elevation[x + 1][y + 1], elevation[x][y + 1])
-            corners = ((x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1))
-            edges = ((0, 1), (1, 2), (2, 3), (3, 0))
-            crossings = []
-            for a, b in edges:
-                va, vb = values[a], values[b]
-                if (va >= level) == (vb >= level):
-                    continue
-                weight = (level - va) / (vb - va)
-                xa, ya = corners[a]
-                xb, yb = corners[b]
-                crossings.append((xa + weight * (xb - xa),
-                                  ya + weight * (yb - ya)))
-            if len(crossings) == 2:
-                result.append((crossings[0], crossings[1]))
-            elif len(crossings) == 4:
-                result.append((crossings[0], crossings[1]))
-                result.append((crossings[2], crossings[3]))
-    return result
-
-
-def sea_connected_waterline(elevation, level=0.0):
-    """Contour only water connected to the offshore cross-shore boundary.
-
-    A generic elevation isoline also encloses isolated inland depressions.
-    Those are not part of the marine waterline. This display-only function
-    identifies submerged cells connected by an edge (4-neighbour topology)
-    to the seaward y-boundary, then contours that connected region.
-    The seaward edge is inferred only when one cross-shore edge has more
-    submerged cells; equally wet edges are both retained. The original
-    elevations and model state are never modified.
-    """
-    from collections import deque
-
-    nx = len(elevation)
-    if nx < 2:
-        return []
-    ny = len(elevation[0])
-    if ny < 2 or any(len(col) != ny for col in elevation):
+    ny = len(elevation[0]) if nx else 0
+    if nx < 2 or ny < 2 or any(len(col) != ny for col in elevation):
         raise ValueError("DEM must be a rectangular grid of at least 2x2")
     wet = [[value < level for value in col] for col in elevation]
-    south = sum(wet[x][0] for x in range(nx))
-    north = sum(wet[x][ny - 1] for x in range(nx))
-    if north == 0 and south == 0:
-        return []
-    edges = []
-    if south >= north and south:
-        edges.append(0)
-    if north >= south and north:
-        edges.append(ny - 1)
-
-    connected = [[False] * ny for _ in range(nx)]
+    south = sum(col[0] for col in wet)
+    north = sum(col[-1] for col in wet)
+    edges = ([0] if south >= north else []) + ([ny - 1] if north >= south else [])
+    sea = [[False] * ny for _ in range(nx)]
     queue = deque()
     for y in edges:
         for x in range(nx):
-            if wet[x][y] and not connected[x][y]:
-                connected[x][y] = True
+            if wet[x][y] and not sea[x][y]:
+                sea[x][y] = True
                 queue.append((x, y))
     while queue:
         x, y = queue.popleft()
-        for xx, yy in ((x - 1, y), (x + 1, y),
-                       (x, y - 1), (x, y + 1)):
+        for xx, yy in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
             if (0 <= xx < nx and 0 <= yy < ny and wet[xx][yy]
-                    and not connected[xx][yy]):
-                connected[xx][yy] = True
+                    and not sea[xx][yy]):
+                sea[xx][yy] = True
                 queue.append((xx, yy))
-
-    # Replace isolated, non-marine wet vertices with dry values only in this
-    # temporary contour field. This leaves the actual DEM/coloring untouched.
-    display_field = [
-        [value if not wet[x][y] or connected[x][y] else level + 1.0
-         for y, value in enumerate(column)]
-        for x, column in enumerate(elevation)
-    ]
-    return contour_segments(display_field, level)
+    return sea
 
 
-def shoreline_window(ny, *segment_sets):
+def shoreline_curves(elevation, level=0.0):
+    """Smooth shoreline between the land and the sea; see land_outlines."""
+    return land_outlines(sea_cells(elevation, level))
+
+
+def land_outlines(water):
+    """Closed outlines of the land, as control points in cell-edge units.
+
+    The points are the middles of the cell sides between land and water. The
+    window rounds them into a smooth curve, which stays within a quarter of a
+    cell of those sides and never passes the centre of a cell. The outlines
+    close one cell outside the grid, so only the real shoreline is on the map.
+    Land cells that touch at a corner stay joined, as in the shoreline search.
+    """
+    nx, ny = len(water), len(water[0])
+    # Repeat the border cells once, so the curve runs straight off the map.
+    columns = [0, *range(nx), nx - 1]
+    rows = [0, *range(ny), ny - 1]
+    land = {(i - 1, j - 1) for i, x in enumerate(columns)
+            for j, y in enumerate(rows) if not water[x][y]}
+
+    # Cell sides between land and water, directed with the land on the left.
+    sides = {}
+    for x, y in land:
+        for beside, start, end in (
+                ((x, y - 1), (x, y), (x + 1, y)),
+                ((x + 1, y), (x + 1, y), (x + 1, y + 1)),
+                ((x, y + 1), (x + 1, y + 1), (x, y + 1)),
+                ((x - 1, y), (x, y + 1), (x, y))):
+            if beside not in land:
+                sides.setdefault(start, []).append(end)
+
+    curves = []
+    while sides:
+        start = next(iter(sides))
+        end = sides[start][0]
+        curve = []
+        while start in sides:
+            sides[start].remove(end)
+            if not sides[start]:
+                del sides[start]
+            curve.append(((start[0] + end[0]) / 2, (start[1] + end[1]) / 2))
+            # At a corner shared by two land cells, turn right to join them.
+            right = (end[0] + end[1] - start[1], end[1] - end[0] + start[0])
+            start, choices = end, sides.get(end, [])
+            if choices:
+                end = right if right in choices else choices[0]
+        curves.append(curve)
+    return curves
+
+
+def shoreline_window(nx, ny, *curve_sets):
     """Display viewport in cross-shore cell-edge units [0,ny]."""
-    samples = [p[1] for segments in segment_sets for segment in segments
-               for p in segment]
+    samples = [y for curves in curve_sets for curve in curves
+               for x, y in curve if 0 < x < nx and 0 < y < ny]
     if not samples:
         return 0.0, float(ny)
     low = min(samples)
     high = max(samples)
     pad = max(8.0, min(25.0, ny * 0.055))
     start = max(0.0, math.floor(low - pad))
-    stop = min(float(ny), math.ceil(high + pad + 1))
+    stop = min(float(ny), math.ceil(high + pad))
     minimum = min(float(ny), 36.0)
     if stop - start < minimum:
         midpoint = (start + stop) / 2

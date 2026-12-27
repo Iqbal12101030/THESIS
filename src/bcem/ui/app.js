@@ -174,37 +174,86 @@ function step(span, count) {
   return [1, 2, 5, 10].map(m => m * unit).find(v => v >= span / count * 0.999);
 }
 
-function terrain(view) {
-  const image = document.createElement("canvas");
-  const [bottom, top] = view.rows, rows = top - bottom;
-  image.width = map.nx;
-  image.height = rows;
-  const c = image.getContext("2d"), pixels = c.createImageData(map.nx, rows);
-  view.min = Infinity;
-  view.max = -Infinity;
-  for (let x = 0; x < map.nx; x++) {
+/* Smooth outline of the land. Each curve bends around the middles of the model
+   cell sides between land and water. */
+function outline(curves, x, y) {
+  const path = new Path2D();
+  for (const points of curves) {
+    const middle = i => {
+      const a = points[i], b = points[(i + 1) % points.length];
+      return [x((a[0] + b[0]) / 2), y((a[1] + b[1]) / 2)];
+    };
+    path.moveTo(...middle(points.length - 1));
+    points.forEach((point, i) => path.quadraticCurveTo(x(point[0]), y(point[1]), ...middle(i)));
+    path.closePath();
+  }
+  return path;
+}
+
+/* Heights of one side of the shoreline, water or land. A cell of the other side
+   takes the height nearest the water level among its neighbors on this side. */
+function heights(sea, bottom, top) {
+  const { nx, ny, z } = map, side = new Float64Array(nx * (top - bottom));
+  for (let x = 0; x < nx; x++) {
     for (let y = bottom; y < top; y++) {
-      const z = map.z[x * map.ny + y];
-      view.min = Math.min(view.min, z);
-      view.max = Math.max(view.max, z);
-      pixels.data.set([...color(z, view.limits), 255], 4 * ((top - 1 - y) * map.nx + x));
+      let value = z[x * ny + y];
+      if (wet(value) !== sea) {
+        let best = Infinity;
+        for (let i = Math.max(0, x - 1); i <= Math.min(nx - 1, x + 1); i++) {
+          for (let j = Math.max(0, y - 1); j <= Math.min(ny - 1, y + 1); j++) {
+            const near = z[i * ny + j];
+            if (wet(near) === sea && Math.abs(near - map.level) < best) {
+              best = Math.abs(near - map.level);
+              value = near;
+            }
+          }
+        }
+      }
+      side[(y - bottom) * nx + x] = value;
+    }
+  }
+  return side;
+}
+
+/* Colors interpolated between the cell centers, for display only. */
+function terrain(view, sea) {
+  const [bottom, top] = view.rows, rows = top - bottom, nx = map.nx;
+  const side = heights(sea, bottom, top);
+  const detail = Math.max(1, Math.min(8, Math.floor(1600 / Math.max(nx, rows))));
+  const end = sea ? view.limits[0] : view.limits[1], span = end - map.level;
+  const shades = Array.from({ length: 256 }, (_, i) => blend(sea ? config.sea : config.land, i / 255));
+  const image = document.createElement("canvas");
+  image.width = nx * detail;
+  image.height = rows * detail;
+  const c = image.getContext("2d"), pixels = c.createImageData(image.width, image.height);
+  const between = (i, count) => {
+    const at = Math.max(0, Math.min(count - 1, (i + 0.5) / detail - 0.5)), low = Math.floor(at);
+    return [low, Math.min(count - 1, low + 1), at - low];
+  };
+  const across = Array.from({ length: image.width }, (_, i) => between(i, nx));
+  for (let j = 0, at = 0; j < image.height; j++) {
+    const [y0, y1, v] = between(image.height - 1 - j, rows);
+    for (const [x0, x1, u] of across) {
+      const z = (1 - v) * ((1 - u) * side[y0 * nx + x0] + u * side[y0 * nx + x1])
+        + v * ((1 - u) * side[y1 * nx + x0] + u * side[y1 * nx + x1]);
+      const fraction = span ? Math.max(0, Math.min(1, (z - map.level) / span)) : 0;
+      const [red, green, blue] = shades[Math.round(255 * fraction)];
+      pixels.data[at++] = red;
+      pixels.data[at++] = green;
+      pixels.data[at++] = blue;
+      pixels.data[at++] = 255;
     }
   }
   c.putImageData(pixels, 0, 0);
   return image;
 }
 
-function shoreline(c, segments, ink, p) {
-  c.beginPath();
-  for (const [a, b] of segments) {
-    c.moveTo(p.x0 + (a[0] + 0.5) * p.w / map.nx, p.y0 + (p.top - a[1] - 0.5) * p.h / p.rows);
-    c.lineTo(p.x0 + (b[0] + 0.5) * p.w / map.nx, p.y0 + (p.top - b[1] - 0.5) * p.h / p.rows);
-  }
-  c.lineCap = "round";
+function shoreline(c, path, ink) {
+  c.lineJoin = "round";
   for (const [style, width] of [["#fffd", 5.6], [ink, 3]]) {
     c.strokeStyle = style;
     c.lineWidth = width;
-    c.stroke();
+    c.stroke(path);
   }
 }
 
@@ -261,7 +310,13 @@ function draw() {
   const name = $("focus").checked ? "focus" : "full";
   const [low, high] = map.limits[name];
   const view = { rows: map.rows[name], limits: [Math.min(low, map.level), Math.max(high, map.level)] };
-  const image = terrain(view);
+  [view.min, view.max] = [Infinity, -Infinity];
+  map.z.forEach((z, i) => {
+    const y = i % map.ny;
+    if (y < view.rows[0] || y >= view.rows[1]) return;
+    view.min = Math.min(view.min, z);
+    view.max = Math.max(view.max, z);
+  });
   $("scale").hidden = !$("show-scale").checked;
   if ($("show-scale").checked) scale(view);
 
@@ -275,10 +330,14 @@ function draw() {
   c.beginPath();
   c.rect(p.x0, p.y0, p.w, p.h);
   c.clip();
-  c.imageSmoothingEnabled = false;
-  c.drawImage(image, p.x0, p.y0, p.w, p.h);
-  if ($("show-initial").checked) shoreline(c, map.initial, "#ed122e", p);
-  if ($("show-current").checked) shoreline(c, map.current, "#6326bc", p);
+  c.drawImage(terrain(view, true), p.x0, p.y0, p.w, p.h);
+  const place = curves => outline(curves, x => p.x0 + x * p.w / map.nx, y => p.y0 + (top - y) * p.h / p.rows);
+  c.save();
+  c.clip(place(map.land), "evenodd");
+  c.drawImage(terrain(view, false), p.x0, p.y0, p.w, p.h);
+  c.restore();
+  if ($("show-initial").checked) shoreline(c, place(map.initial), "#ed122e");
+  if ($("show-current").checked) shoreline(c, place(map.current), "#6326bc");
   corners(c, p, map.corners[name]);
   c.restore();
   axes(c, p);
