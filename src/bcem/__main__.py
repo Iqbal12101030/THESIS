@@ -1,4 +1,4 @@
-"""Run the original CEM2D numerical reference without the Windows GUI."""
+"""Run BCEM without the Windows GUI."""
 import argparse
 import math
 import random
@@ -13,13 +13,13 @@ def main(argv=None):
     parser.add_argument("dem", help="Complete ESRI ASCII DEM with 100 m cells")
     parser.add_argument("--steps", type=int, required=True, help="Number of morphology updates")
     parser.add_argument("--executable-reference", action="store_true",
-                        help="Use the decompiled CEM2D.exe physics/RNG revision instead of archived 2019 source")
+                        help="Use the decompiled executable physics/RNG revision instead of archived 2019 source")
     parser.add_argument("--height", type=float, help="Offshore wave height (m)")
     parser.add_argument("--period", type=float, help="Wave period (s)")
     parser.add_argument("--angle", type=float, help="Fixed offshore wave angle (degrees)")
     parser.add_argument("--wave-file", help="Observed wave triples: angle(deg) period(s) height(m)")
     parser.add_argument("--stochastic", action="store_true",
-                        help="Use the archived CEM2D high/low angle probability distribution")
+                        help="Use the archived high/low angle probability distribution")
     parser.add_argument("--asym", type=float, default=0.5, help="Stochastic directional asymmetry 0–1")
     parser.add_argument("--high-angle-fraction", type=float, default=0.5,
                         help="Fraction of high-angle stochastic waves, 0–1")
@@ -33,7 +33,7 @@ def main(argv=None):
     parser.add_argument("--csharp-ticks",
                         help="Recorded signed .NET Environment.TickCount seed for EVERY C# Random() call")
     parser.add_argument("--wave-log", help="Save executed forcing as counter,angle_deg,period_s,height_m")
-    parser.add_argument("--output", required=True, help="Output ASCII DEM in CEM2D model datum")
+    parser.add_argument("--output", required=True, help="Output ASCII DEM in model datum")
     args = parser.parse_args(argv)
 
     if args.steps < 1:
@@ -70,7 +70,7 @@ def main(argv=None):
     except (ValueError, OSError, KeyError) as exc:
         parser.error(str(exc))
     if float(header["cellsize"]) != 100:
-        parser.error("The archived CEM2D default requires 100 m cells")
+        parser.error("The archived default requires 100 m cells")
     s = model.create_state(len(dem), len(dem[0]),
                            reference_version="executable" if args.executable_reference else "archive")
     s.StopAfter = args.steps - 1

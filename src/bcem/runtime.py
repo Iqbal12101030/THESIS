@@ -1,4 +1,4 @@
-# Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
+# Copyright 2019 Chloe Leach (GNU GPL v3). Modified version, see README.md.
 """runtime"""
 from collections.abc import Iterable
 
@@ -52,7 +52,7 @@ def csharp_tick_count():
     """Source-equivalent seed for .NET Framework's parameterless Random().
 
     Environment.TickCount is a signed 32-bit millisecond count since boot on
-    Windows. The historical CEM2D executable creates a NEW Random per call;
+    Windows. The historical executable creates a NEW Random per call;
     it does not retain a common random generator. Non-Windows environments
     use a monotonic millisecond counter for an approximate seed source.
     """
@@ -78,7 +78,7 @@ def original_csharp_draw():
 
 
 def original_csharp_draw_executable():
-    """First RNG draw from the decompiled CEM2D.exe, using its clock seed."""
+    """First RNG draw from the decompiled executable, using its clock seed."""
     return framework_draw_executable(csharp_tick_count())
 
 

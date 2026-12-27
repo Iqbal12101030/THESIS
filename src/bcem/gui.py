@@ -20,7 +20,7 @@ UI = Path(__file__).resolve().parent / "ui"
 PAGES = {"/": ("index.html", "text/html; charset=utf-8"),
          "/app.css": ("app.css", "text/css; charset=utf-8"),
          "/app.js": ("app.js", "text/javascript; charset=utf-8")}
-EXAMPLES = Path(__file__).resolve().parents[2] / "data" / "cem2d-quickstart"
+EXAMPLES = Path(__file__).resolve().parents[2] / "data" / "example"
 CLOSE_SECONDS = 3.0
 
 

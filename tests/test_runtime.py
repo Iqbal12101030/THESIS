@@ -1,8 +1,8 @@
-"""test cem2d runtime"""
+"""test runtime"""
 import unittest
 from unittest.mock import patch
-from test_cem2d_core import m
-from cem2d_python import runtime
+from test_core import m
+from bcem import runtime
 
 class RuntimeTests(unittest.TestCase):
     def test_seed_replay(self):

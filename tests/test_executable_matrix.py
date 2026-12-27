@@ -12,9 +12,9 @@ import sys
 import tempfile
 import unittest
 
-from test_cem2d_core import ROOT
-from test_cem2d_supporting import sample_dem
-from cem2d_python import model
+from test_core import ROOT
+from test_supporting import sample_dem
+from bcem import model
 
 
 def synthetic_dem(nx=12, ny=12):
@@ -110,7 +110,7 @@ class BroaderExecutableMatrixTests(unittest.TestCase):
                 (["--height", "0.9", "--period", "7.3", "--angle", "45"], manual),
                 (["--wave-file", str(wave)], recorded),
             ]:
-                cmd = [sys.executable, "-m", "src.cem2d_python", str(dem),
+                cmd = [sys.executable, "-m", "src.bcem", str(dem),
                        *common, *extra, "--output", str(output)]
                 result = subprocess.run(cmd, cwd=ROOT, capture_output=True,
                                         text=True, timeout=80)

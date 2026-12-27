@@ -1,4 +1,4 @@
-"""test cem2d supporting"""
+"""test supporting"""
 from pathlib import Path
 import subprocess
 import sys
@@ -6,8 +6,8 @@ import tempfile
 import time
 import unittest
 
-from test_cem2d_core import ROOT
-from cem2d_python import io, session
+from test_core import ROOT
+from bcem import io, session
 
 def sample_dem(path):
     nx=ny=12
@@ -24,7 +24,7 @@ class SupportingTests(unittest.TestCase):
             dem,header=io.read_dem(p/"in.asc")
             self.assertEqual(dem[0][0],2)
             self.assertEqual(dem[0][11],-3.5)
-            result=subprocess.run([sys.executable,"-m","src.cem2d_python",str(p/"in.asc"),
+            result=subprocess.run([sys.executable,"-m","src.bcem",str(p/"in.asc"),
                 "--steps","3","--height","0.6","--period","8","--angle","15","--output",str(p/"out.asc")],
                 cwd=ROOT,capture_output=True,text=True,timeout=45)
             self.assertEqual(result.returncode,0,result.stderr)

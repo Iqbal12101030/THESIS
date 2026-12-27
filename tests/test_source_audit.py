@@ -8,9 +8,9 @@ import unittest
 from contextlib import ExitStack
 from unittest.mock import patch
 
-from test_cem2d_core import ROOT, m
-from test_cem2d_supporting import sample_dem
-from cem2d_python import io
+from test_core import ROOT, m
+from test_supporting import sample_dem
+from bcem import io
 
 
 def compute_first_update(dem, height, period, angle, sweep_draw):
@@ -18,10 +18,10 @@ def compute_first_update(dem, height, period, angle, sweep_draw):
     m.load_dem(s, dem)
     s.manual_height, s.manual_period, s.manual_angle = height, period, angle
     s.StopAfter = 0
-    draws = iter((0.5, sweep_draw))  # The first draw is discarded, as in CEM2D.
+    draws = iter((0.5, sweep_draw))  # The first draw is discarded, as in the original.
     m.advance_wave_cycle(s, draw=lambda: next(draws))
     if s.counter != 1:
-        raise RuntimeError("First CEM2D update did not complete")
+        raise RuntimeError("First update did not complete")
     return [s.TElevationDomain[x][y]
             for y in range(s.ymax - 1, -1, -1)
             for x in range(s.xDisplayStart, s.xDisplayEnd)]
@@ -49,7 +49,7 @@ class SourceAuditTests(unittest.TestCase):
                                  (s.xmax // 2, 3 * s.xmax // 2))
 
     def test_baseline_morphology_pipeline_order_on_real_dem(self):
-        source = ROOT / "data/cem2d-quickstart/DEM_Example.txt.gz"
+        source = ROOT / "data/example/DEM_Example.txt.gz"
         with tempfile.TemporaryDirectory() as directory:
             dem_file = Path(directory) / "DEM_Example.txt"
             with gzip.open(source, "rb") as compressed:
@@ -132,7 +132,7 @@ class SourceAuditTests(unittest.TestCase):
             sample_dem(dem)
             outputs = [folder / "a.asc", folder / "b.asc"]
             for path in outputs:
-                command = [sys.executable, "-m", "src.cem2d_python", str(dem),
+                command = [sys.executable, "-m", "src.bcem", str(dem),
                            "--steps", "2", "--height", "0.6", "--period", "8",
                            "--angle", "15", "--seed", "1234", "--output", str(path)]
                 run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=50)
@@ -149,7 +149,7 @@ class SourceAuditTests(unittest.TestCase):
             outputs = [folder / "replay1.asc", folder / "replay2.asc"]
             for output in outputs:
                 run = subprocess.run(
-                    [sys.executable, "-m", "src.cem2d_python", str(dem),
+                    [sys.executable, "-m", "src.bcem", str(dem),
                      "--steps", "2", "--height", "0.6", "--period", "8",
                      "--angle", "15", "--csharp-ticks", str(ticks),
                      "--output", str(output)],
@@ -158,7 +158,7 @@ class SourceAuditTests(unittest.TestCase):
             self.assertEqual(outputs[0].read_bytes(), outputs[1].read_bytes())
             ticks.write_text("42\n")
             failed = subprocess.run(
-                [sys.executable, "-m", "src.cem2d_python", str(dem),
+                [sys.executable, "-m", "src.bcem", str(dem),
                  "--steps", "2", "--height", "0.6", "--period", "8",
                  "--angle", "15", "--csharp-ticks", str(ticks),
                  "--output", str(folder / "incomplete.asc")],
@@ -174,7 +174,7 @@ class SourceAuditTests(unittest.TestCase):
             sample_dem(dem)
             wave.write_text("15 8 0.6\n-10 9 0.7\n")
             run = subprocess.run(
-                [sys.executable, "-m", "src.cem2d_python", str(dem),
+                [sys.executable, "-m", "src.bcem", str(dem),
                  "--steps", "3", "--wave-file", str(wave),
                  "--low-tide", "-0.1", "--tidal-range", "0.2",
                  "--slr", "0.05", "--slr-years", "1", "--seed", "1234",
@@ -189,7 +189,7 @@ class SourceAuditTests(unittest.TestCase):
                 self.assertAlmostEqual(found, expected, places=10)
 
     def test_first_step_sweep_direction_makes_no_significant_difference(self):
-        fixture = ROOT / "data/cem2d-quickstart/DEM_Example.txt.gz"
+        fixture = ROOT / "data/example/DEM_Example.txt.gz"
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "dem.txt"
             with gzip.open(fixture, "rb") as file:

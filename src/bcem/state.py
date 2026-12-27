@@ -1,4 +1,4 @@
-# Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
+# Copyright 2019 Chloe Leach (GNU GPL v3). Modified version, see README.md.
 # License: ../../LICENSE
 """state"""
 

@@ -1,4 +1,4 @@
-# Derived from CEM2D v1.1, copyright 2019 Chloe Leach (GNU GPL v3).
+# Copyright 2019 Chloe Leach (GNU GPL v3). Modified version, see README.md.
 # License: ../../LICENSE
 """engine"""
 import math
@@ -10,7 +10,7 @@ def advance_wave_cycle(s, draw=model.rand_zero_to_one, report=None):
     from pathlib import Path
     if report is not None and s.counter == 0:
         report("results", s)
-    draw()  # Original CEMmain discards one random draw before wave selection.
+    draw()  # The original main loop discards one random draw before wave selection.
     if s.autorestart == 1 and s.counter == 0:
         if getattr(s, "reference_version", "archive") == "archive":
             s.WaveIn = 0

@@ -1,4 +1,4 @@
-"""test cem2d wave transport"""
+"""test wave transport"""
 import math
 from pathlib import Path
 import sys
@@ -6,7 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from cem2d_python.model import G, PI, sed_trans
+from bcem.model import G, PI, sed_trans
 
 
 def run_python(case):
@@ -54,10 +54,10 @@ class WaveTransportTests(unittest.TestCase):
         self.assertEqual(a[2], b[2])
         self.assertEqual(3 * a[5], b[5])
 
-    def test_original_formula_is_the_default(self):
+    def test_komar_formula_is_the_default(self):
         case = (2, 0.0, "n", 0.5, 8.0, 1.7, 1)
         volumes = [0.0] * 3
-        sed_trans(*case, [0.0] * 3, volumes, height_type="original",
+        sed_trans(*case, [0.0] * 3, volumes, height_type="komar",
                   sand_density=2000.0, water_density=1000.0, porosity=0.1)
         self.assertEqual(volumes[2], run_python(case)[5])
 
@@ -102,7 +102,7 @@ class WaveTransportTests(unittest.TestCase):
             self.assertAlmostEqual(volume(kind, **{name: 0.2}) / volume(kind),
                                    0.2 / standard, places=12)
             self.assertEqual(volume(kind, **{other: 0.2}), volume(kind))
-            self.assertEqual(volume("original", **{name: 0.2}), volume("original"))
+            self.assertEqual(volume("komar", **{name: 0.2}), volume("komar"))
 
     def test_unknown_height_type_is_refused(self):
         with self.assertRaisesRegex(ValueError, "height type"):

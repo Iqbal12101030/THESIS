@@ -1,4 +1,4 @@
-"""test cem2d simulation"""
+"""test simulation"""
 import copy
 import math
 import os
@@ -7,8 +7,8 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 
-from test_cem2d_core import ROOT, SCALARS, m
-from cem2d_python import grid, io
+from test_core import ROOT, SCALARS, m
+from bcem import grid, io
 
 EXTRA = {
     "int": "WaveIn Wavecount DoTides DoSLR WLCount SLRCount SLRrate FindStart FindRockStart FindCellError seed hit HaveSinks NumSinks ColumnSinks drawIndex",
@@ -98,7 +98,7 @@ class SimulationTests(unittest.TestCase):
 
     def test_sand_balance_with_waves_almost_parallel_to_the_coast(self):
         def gained(height_type, angle):
-            dem, _ = io.read_dem(ROOT / "data/cem2d-quickstart/DEM_Example.txt.gz")
+            dem, _ = io.read_dem(ROOT / "data/example/DEM_Example.txt.gz")
             s = m.create_state(53, 200, reference_version="executable")
             s.HeightType, s.WaveIn, s.StopAfter = height_type, 3, 9
             s.manual_height, s.manual_period, s.manual_angle = 0.9, 7.3, angle
@@ -111,8 +111,8 @@ class SimulationTests(unittest.TestCase):
             return total() - before
         for height_type, angle in (("significant", 89.1), ("rms", -89.1)):
             self.assertAlmostEqual(gained(height_type, angle), 0, delta=0.01)
-        # The original formula keeps the original CEM2D shadow search.
-        self.assertGreater(abs(gained("original", 89.1)), 1)
+        # The Komar formula keeps the original shadow search.
+        self.assertGreater(abs(gained("komar", 89.1)), 1)
 
     def test_run_continues_past_a_one_cell_wide_spit(self):
         # Land two cells high and one cell wide: the original search stops there.

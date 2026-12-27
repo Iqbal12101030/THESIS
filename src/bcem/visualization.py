@@ -1,10 +1,10 @@
-"""Presentation-only DEM rendering helpers (no changes to CEM2D physics).
+"""Presentation-only DEM rendering helpers (no changes to model physics).
 
-CEM2D stores model-domain elevations with a constant maxDomainDepth offset.
+The model stores model-domain elevations with a constant maxDomainDepth offset.
 Plot seabed/land elevations after subtracting that offset, in metres relative
 to the input DEM's vertical reference. Colors split water from land at the
-model's current water level (tide and sea-level rise), as the model and the
-original CEM2D display do. Wave height never changes the colors.
+model's current water level (tide and sea-level rise), as the model
+does. Wave height never changes the colors.
 """
 import math
 from pathlib import Path
@@ -95,7 +95,7 @@ def sea_connected_waterline(elevation, level=0.0):
     to the seaward y-boundary, then contours that connected region.
     The seaward edge is inferred only when one cross-shore edge has more
     submerged cells; equally wet edges are both retained. The original
-    elevations and CEM2D state are never modified.
+    elevations and model state are never modified.
     """
     from collections import deque
 

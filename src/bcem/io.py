@@ -1,12 +1,12 @@
 # Derived reference code, GPL-3.0; see ../../LICENSE.
-"""Input/output for the archived 100 m CEM2D numerical reference."""
+"""Input/output for the 100 m model grid."""
 import math
 import gzip
 from pathlib import Path
 
 
 def read_dem(path):
-    """Read a complete ESRI ASCII grid into the CEM2D x-major, south-up domain."""
+    """Read a complete ESRI ASCII grid into the x-major, south-up domain."""
     source = Path(path)
     # The repository's bundled reference grid is distributed as .txt.gz.
     opener = gzip.open if source.suffix.lower() == ".gz" else open
@@ -31,7 +31,7 @@ def read_dem(path):
 
 
 def write_dem(path, s, header):
-    """Write the N-column central CEM2D window, in its internal model datum."""
+    """Write the N-column central window, in its internal model datum."""
     with Path(path).open("w") as file:
         for key, value in (("ncols", s.xmax), ("nrows", s.ymax),
                            ("xllcorner", header["xllcorner"]),
