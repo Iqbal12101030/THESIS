@@ -1,6 +1,7 @@
 """Simulation control behind the BCEM window. No drawing and no model physics."""
 import array
 import base64
+import copy
 import math
 import queue
 import sys
@@ -196,7 +197,10 @@ class Session:
         self._water_config = water
         self._transport_config = self._transport() if days is not None else None
         self._last_mode = self.settings["wave_mode"] if days is not None else None
-        self._present(self._capture(s))
+        frame = self._capture(s)
+        if days is None:
+            frame["wave"] = None  # the wave settings are read when a run starts
+        self._present(frame)
 
     @staticmethod
     def _capture(state):
@@ -208,10 +212,26 @@ class Session:
             "elevation": elevation,
             "counter": state.counter,
             "water_level": level,
+            "wave": Session._wave(state),
             "shoreline": viz.shoreline_curves(elevation, dry),
             "land": viz.land_outlines([[z < dry for z in column]
                                        for column in elevation]),
         }
+
+    @staticmethod
+    def _wave(state):
+        """Offshore wave (angle in degrees, period, height) of the latest day.
+
+        Before the first day only a manual wave is known. It is read from a copy,
+        so the model state is not touched.
+        """
+        if state.counter == 0:
+            if state.WaveIn != 3:
+                return None
+            state = copy.copy(state)
+            state.WaveAngle = model.find_wave_angle(state)
+        return {"angle": math.degrees(state.WaveAngle),
+                "period": float(state.Period), "height": float(state.OffShoreWvHt)}
 
     def _present(self, frame):
         self.frame = frame
@@ -400,6 +420,7 @@ class Session:
                 "nx": t["nx"], "ny": t["ny"], "cell": t["cell"],
                 "initial": t["coast"], "current": f["shoreline"],
                 "land": f["land"],
+                "wave": f["wave"],
                 "level": f["water_level"], "limits": t["limits"],
                 "rows": {"focus": focus, "full": (0, t["ny"])},
                 "corners": {"focus": self._corners(*focus),
