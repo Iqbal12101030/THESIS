@@ -21,7 +21,7 @@ BCEM opens in its own Microsoft Edge window and works without internet. Closing 
 - ESRI ASCII elevation grid: `.asc`, properly formatted `.txt` or `.dat`, or gzip-compressed ASCII.
 - **100 m** square cells and complete elevation data (no missing cells).
 - Wave conditions; optional tide and sea-level rise settings.
-- **Sand transport settings** choose the wave height used: the original CEM2D formula, significant height (Hs) or root-mean-square height (Hrms). Hs and Hrms use the Shore Protection Manual (1984) with your sand density, water density, porosity and coefficient K.
+- **Sand transport settings** choose the wave height used: significant height (Hs, the default), root-mean-square height (Hrms) or the original CEM2D formula. Hs and Hrms use the CERC formula of the Shore Protection Manual (1984). Sand density, water density, porosity and K can be changed; empty boxes use the manual's values.
 
 Export ArcGIS rasters using **Raster to ASCII** before loading them.
 

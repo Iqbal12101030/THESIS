@@ -36,8 +36,8 @@ function showSettings() {
 const TRANSPORT = ["height_type", "sand_density", "water_density", "porosity", "k_significant", "k_rms"];
 const NOTES = {
   original: "Same formula and fixed values as the original CEM2D.",
-  significant: "Enter Hs as the wave height. Shore Protection Manual (1984), Eq. 4-44. Standard K = 0.39.",
-  rms: "Enter Hrms as the wave height. Shore Protection Manual (1984), Eq. 4-40. Standard K = 0.77.",
+  significant: "Enter Hs as the wave height. Shore Protection Manual (1984), Eq. 4-44. Empty boxes use the values shown in grey.",
+  rms: "Enter Hrms as the wave height. Shore Protection Manual (1984), Eq. 4-40. Empty boxes use the values shown in grey.",
 };
 let kept;
 

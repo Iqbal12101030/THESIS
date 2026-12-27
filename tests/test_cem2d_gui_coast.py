@@ -75,23 +75,39 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(s.state.counter, 5)
 
     def test_window_run_equals_direct_model_run(self):
-        s = self.session
-        s.load({"dem_path": str(EXAMPLE)})
-        s.run({"days": "20"})
-        self.finish()
+        # The window starts on the CERC formula; the original CEM2D is a choice.
         dem, _ = io.read_dem(EXAMPLE)
-        direct = model.create_state(len(dem), len(dem[0]), reference_version="executable")
-        direct.WaveIn, direct.StopAfter = 3, 19
-        direct.manual_height, direct.manual_period, direct.manual_angle = 0.9, 7.3, 45.0
-        model.load_dem(direct, dem)
-        while direct.counter < 20:
-            model.advance_wave_cycle(direct, draw=model.rand_zero_to_one_executable)
-        self.assertEqual(s.frame["elevation"], visualization.elevation_matrix(direct))
+        s = self.session
+        for chosen, height_type in (({}, "significant"),
+                                    ({"height_type": "original"}, "original")):
+            with self.subTest(height_type=height_type):
+                s.load({"dem_path": str(EXAMPLE), **chosen})
+                s.run({"days": "20"})
+                self.finish()
+                direct = model.create_state(len(dem), len(dem[0]), reference_version="executable")
+                direct.WaveIn, direct.StopAfter = 3, 19
+                direct.manual_height, direct.manual_period, direct.manual_angle = 0.9, 7.3, 45.0
+                direct.HeightType = height_type
+                model.load_dem(direct, dem)
+                while direct.counter < 20:
+                    model.advance_wave_cycle(direct, draw=model.rand_zero_to_one_executable)
+                self.assertEqual(s.frame["elevation"], visualization.elevation_matrix(direct))
+
+    def test_empty_transport_boxes_use_the_cerc_values(self):
+        s = self.session
+        self.assertEqual(s._transport(), ("significant", 2650.0, 1025.0, 0.4, 0.39))
+        s.update({"height_type": "rms"})
+        self.assertEqual(s._transport(), ("rms", 2650.0, 1025.0, 0.4, 0.77))
+        s.update({"sand_density": "2600", "k_rms": "0.5"})
+        self.assertEqual(s._transport(), ("rms", 2600.0, 1025.0, 0.4, 0.5))
+        s.update({"sand_density": " ", "k_rms": ""})
+        self.assertEqual(s._transport(), ("rms", 2650.0, 1025.0, 0.4, 0.77))
+        s.update({"porosity": "0"})
+        self.assertEqual(s._transport()[3], 0.0)
 
     def test_transport_settings_reach_the_model(self):
         s = self.session
         s.load({"dem_path": str(self.dem)})
-        self.assertEqual(s.state.HeightType, "original")
         chosen = {"height_type": "rms", "sand_density": "2600",
                   "water_density": "1010", "porosity": "0.35", "k_rms": "0.5"}
         s.run({"days": "2", **chosen})
