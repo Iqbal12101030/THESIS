@@ -347,6 +347,7 @@ function draw() {
   const current = place(map.current);
   p.sea = new Path2D(current);   // everything outside the land that borders the sea
   p.sea.rect(p.x0 - 2 * p.w, p.y0 - 2 * p.h, 5 * p.w, 5 * p.h);
+  drawn.clear();
   drawWaves();
 
   lines.beginPath();
@@ -358,95 +359,179 @@ function draw() {
 }
 
 /* Waves: crests of the model's offshore wave, for display only.
-   Direction: the model's wave angle. Spacing: deep-water wavelength g T^2 / 2 pi,
-   enlarged by one factor for the whole map. Thickness: wave height, on its own scale. */
+   The crests bend and close up over the seabed of the map (linear wave theory).
+   The model itself refracts waves in sed_trans, not here. */
 
-const CREST = 2.5;      // crest thickness, px per metre of wave height
-const SPACING = 0.5;    // px per metre of wavelength, before rounding the factor
-const SPEED = 4;        // times faster than real waves, relative to their spacing
+const CREST = 2.2;      // crest thickness, px per metre of wave height
+const SPACING = 0.5;    // px per metre of deep-water wavelength between drawn crests
+const PACE = 3;         // a crest reaches the place of the next one in period / PACE seconds
 const HOLD = 1500, FADE = 400;   // shortest time one wave stays, and its fade, ms
 let moving = 0, clock = 0, cycles = 0, wave = null, last = null, since = -HOLD;
+let drawn = new Map();
 
 const sameWave = (a, b) => a === b || Boolean(a && b)
   && a.angle === b.angle && a.period === b.period && a.height === b.height;
+const visible = w => Boolean(w) && w.height > 0.001 && Math.abs(w.angle) <= 90;
 
 function moveWaves(now) {
-  if (wave) cycles += SPEED * Math.min(100, now - clock) / 1000 / wave.period;
+  if (wave) cycles += PACE * Math.min(100, now - clock) / 1000 / wave.period;
   clock = now;
   moving = status.running ? requestAnimationFrame(moveWaves) : 0;
   drawWaves();
 }
 
 function drawWaves() {
-  const now = performance.now();
+  const now = performance.now(), p = plot;
   if (!sameWave(wave, map.wave) && (!status.running || !wave || now - since >= HOLD)) {
     last = status.running ? wave : null;
     wave = map.wave;
     since = now;
   }
-  const [c] = canvas("waves"), p = plot;
-  const factor = p && wave && wave.height > 0.001 ? enlargement(p, wave) : 0;
-  $("wave").textContent = factor
-    ? `Waves ${wave.height.toFixed(2)} m, ${wave.period.toFixed(1)} s, ${Math.round(wave.angle) || 0}° (spacing ×${factor})` : "";
+  const every = p && visible(wave) ? drawnEvery(p, wave) : 0;
+  $("wave").textContent = every
+    ? `Waves ${wave.height.toFixed(2)} m, ${wave.period.toFixed(1)} s, ${Math.round(wave.angle) || 0}°`
+      + (every > 1 ? ` (1 of every ${every} drawn)` : "") : "";
+  const [c] = canvas("waves");
   if (!p) return;
   c.beginPath();
   c.rect(p.x0, p.y0, p.w, p.h);
   c.clip();
   c.clip(p.sea, "evenodd");
-  const fade = status.running ? Math.min(1, (now - since) / FADE) : 1;
-  if (last && fade < 1) crests(c, p, last, 1 - fade);
-  if (wave) crests(c, p, wave, last ? fade : 1);
+  const fade = last && status.running ? Math.min(1, (now - since) / FADE) : 1;
+  if (fade === 1) last = null;
+  for (const [w, strength] of [[last, 1 - fade], [wave, fade]]) {
+    if (!visible(w)) continue;
+    if (!drawn.has(w)) drawn.set(w, crestField(p, w));
+    c.globalAlpha = strength;
+    c.drawImage(crests(drawn.get(w)), p.x0, p.y0, p.w, p.h);
+  }
+  for (const w of drawn.keys()) if (w !== wave && w !== last) drawn.delete(w);
 }
 
-const wavelength = w => 9.81 * w.period ** 2 / (2 * Math.PI);
-const pixels = p => [p.w / (map.nx * map.cell), p.h / (p.rows * map.cell)];   // px per metre
+const deepLength = period => 9.81 * period ** 2 / (2 * Math.PI);
 
-function enlargement(p, w) {
-  const [across, up] = pixels(p), scale = Math.sqrt(across * up);
-  return Math.max(1, Math.round(SPACING / scale), Math.ceil(8 / scale / wavelength(w)));
+function drawnEvery(p, w) {
+  const scale = Math.sqrt(p.w / map.nx * p.h / p.rows) / map.cell;   // px per metre
+  return Math.max(1, Math.round(SPACING / scale), Math.ceil(12 / scale / deepLength(w.period)));
 }
 
-function crests(c, p, w, strength) {
-  if (w.height <= 0.001) return;
-  const [across, up] = pixels(p), angle = w.angle * Math.PI / 180;
-  const length = wavelength(w) * enlargement(p, w);
-  // One wavelength along the wave direction, and the direction of the crest, in px
-  const dx = Math.sin(angle) * length * across, dy = Math.cos(angle) * length * up;
-  let ex = Math.cos(angle) * across, ey = -Math.sin(angle) * up;
-  const unit = Math.hypot(ex, ey);
-  ex /= unit;
-  ey /= unit;
-  const gap = Math.abs(dx * ey - dy * ex);   // px between crests
-  const thick = Math.min(CREST * w.height, 0.45 * gap);
-  const long = Math.max(150, 5 * gap), pitch = 1.1 * long;
-  const cx = p.x0 + p.w / 2, cy = p.y0 + p.h / 2, reach = Math.hypot(p.w, p.h) / 2 + long;
-  const front = new Path2D(), back = new Path2D();
-  // Forward normal of the crest
-  const nx = -ey, ny = ex, slide = dx * ex + dy * ey;
-  const count = Math.ceil(reach / gap);
-  for (let k = -count; k <= count; k++) {
-    const row = k - Math.floor(cycles), at = k + cycles - Math.floor(cycles);
-    const shift = ((row * 0.618034) % 1) * pitch + slide * at;
-    const first = Math.ceil((-reach - shift) / pitch), end = (reach - shift) / pitch;
-    for (let m = first; m <= end; m++) {
-      const along = shift + m * pitch;
-      const x = cx + nx * gap * at + ex * along, y = cy + ny * gap * at + ey * along;
-      const tip = s => [x + s * ex * long / 2, y + s * ey * long / 2];
-      const side = d => [x + nx * d, y + ny * d];
-      front.moveTo(...tip(-1));
-      front.quadraticCurveTo(...side(thick), ...tip(1));
-      front.quadraticCurveTo(...side(-thick), ...tip(-1));
-      back.moveTo(...tip(-1));
-      back.quadraticCurveTo(...side(-thick), ...tip(1));
-      back.quadraticCurveTo(...side(-Math.min(5 * thick, 0.9 * gap)), ...tip(-1));
+/* Wave number k from the depth: (2 pi / T)^2 = g k tanh(k depth) */
+function waveNumber(period, depth) {
+  const deep = 2 * Math.PI / deepLength(period);
+  let k = deep / Math.sqrt(Math.tanh(deep * depth));
+  for (let i = 0; i < 4; i++) {
+    const t = Math.tanh(k * depth);
+    k -= (k * t - deep) / (t + k * depth * (1 - t * t));
+  }
+  return k;
+}
+
+/* Wave phase at every cell, from the offshore row toward the coast: the steepness
+   of the phase equals k (eikonal equation, fast sweeping). The sides are periodic,
+   as in the model. Land counts as very shallow water. */
+function wavePhase(w) {
+  const { nx, ny, cell, z, level } = map, size = nx * ny;
+  let depth = Float64Array.from(z, v => Math.max(0.5, level - v));
+  for (let pass = 0; pass < 2; pass++) {   // soften the steps between cells
+    const from = depth;
+    depth = from.map((v, i) => {
+      const y = i % ny, x = i - y;
+      const up = Math.min(ny - 1, y + 1), down = Math.max(0, y - 1);
+      const left = (x + size - ny) % size, right = (x + ny) % size;
+      return (4 * v + 2 * (from[x + up] + from[x + down] + from[left + y] + from[right + y])
+        + from[left + up] + from[left + down] + from[right + up] + from[right + down]) / 16;
+    });
+  }
+  const rise = depth.map(d => cell * waveNumber(w.period, d));
+  const slope = cell * 2 * Math.PI / deepLength(w.period) * Math.sin(w.angle * Math.PI / 180);
+  const around = slope * nx, phase = new Float64Array(size).fill(Infinity);
+  for (let x = 0; x < nx; x++) phase[x * ny + ny - 1] = slope * x;
+  for (let round = 0, change = 1; round < 20 && change > 1e-3; round++) {
+    change = 0;
+    for (let i = 0; i < 2 * nx; i++) {
+      const x = i < nx ? i : 2 * nx - 1 - i, at = x * ny;
+      for (let j = 1; j < 2 * ny - 1; j++) {
+        const y = j < ny ? ny - 1 - j : j - ny + 1;
+        if (y === ny - 1) continue;
+        const a = Math.min(x ? phase[at - ny + y] : phase[size - ny + y] - around,
+          x < nx - 1 ? phase[at + ny + y] : phase[y] + around);
+        const b = Math.min(phase[at + y + 1], y ? phase[at + y - 1] : Infinity);
+        const k = rise[at + y], gap = Math.abs(a - b);
+        const value = gap < k ? (a + b + Math.sqrt(2 * k * k - gap * gap)) / 2 : Math.min(a, b) + k;
+        if (value < phase[at + y]) {
+          change = Math.max(change, Math.min(1, phase[at + y] - value));
+          phase[at + y] = value;
+        }
+      }
     }
   }
-  c.globalAlpha = strength;
-  c.fillStyle = "#0b2b6644";   // trough behind the crest
-  c.fill(back);
-  c.fillStyle = "#ffffffd9";
-  c.fill(front);
-  c.globalAlpha = 1;
+  return { phase, around };
+}
+
+/* Phase, crest spacing and position along the crest for every pixel of the sea */
+function crestField(p, w) {
+  const { nx, ny } = map, { phase, around } = wavePhase(w);
+  const detail = Math.min(1, Math.sqrt(300000 / (p.w * p.h)));
+  const width = Math.round(p.w * detail), height = Math.round(p.h * detail);
+  const unit = 2 * Math.PI * drawnEvery(p, w);
+  const at = new Float32Array(width * height), gap = at.slice(), along = at.slice();
+  const cell = (x, y) => {
+    const turn = Math.floor(x / nx);
+    const value = r => phase[(x - turn * nx) * ny + r] + turn * around;
+    return y < 0 ? 2 * value(0) - value(1) : y >= ny ? 2 * value(ny - 1) - value(ny - 2) : value(y);
+  };
+  const spline = f => [(1 - f) ** 3 / 6, (3 * f ** 3 - 6 * f * f + 4) / 6,
+    (-3 * f ** 3 + 3 * f * f + 3 * f + 1) / 6, f ** 3 / 6];
+  const columns = Array.from({ length: width }, (_, i) => {
+    const x = (i + 0.5) / width * nx - 0.5, low = Math.floor(x);
+    return [low + 1, ...spline(x - low)];
+  });
+  const angle = w.angle * Math.PI / 180;
+  for (let j = 0; j < height; j++) {
+    const y = Math.max(-0.5, p.top - (j + 0.5) / height * p.rows - 0.5), low = Math.floor(y);
+    const [a, b, c, d] = spline(y - low);
+    const line = Array.from({ length: nx + 4 }, (_, i) => (a * cell(i - 2, low - 1)
+      + b * cell(i - 2, low) + c * cell(i - 2, low + 1) + d * cell(i - 2, Math.min(ny, low + 2))) / unit);
+    columns.forEach(([i, e, f, g, h], x) => {
+      at[j * width + x] = e * line[i] + f * line[i + 1] + g * line[i + 2] + h * line[i + 3];
+      along[j * width + x] = (x * Math.cos(angle) - j * Math.sin(angle)) / detail;
+    });
+  }
+  for (let j = 0, i = 0; j < height; j++) {
+    for (let x = 0; x < width; x++, i++) {
+      const dx = x ? at[i] - at[i - 1] : at[i + 1] - at[i];
+      const dy = j ? at[i] - at[i - width] : at[i + width] - at[i];
+      gap[i] = 1 / Math.max(1e-6, Math.hypot(dx, dy) * detail);
+    }
+  }
+  const image = document.createElement("canvas");
+  image.width = width;
+  image.height = height;
+  const c = image.getContext("2d");
+  return { image, c, pixels: c.createImageData(width, height), at, gap, along, thick: CREST * w.height };
+}
+
+const SINE = Float32Array.from({ length: 1024 }, (_, i) => Math.sin(i / 512 * Math.PI));
+
+/* A bright crest line with a softly shaded back, thicker for a higher wave */
+function crests({ image, c, pixels, at, gap, along, thick }) {
+  const data = pixels.data;
+  for (let i = 0, o = 0; i < at.length; i++, o += 4) {
+    const turn = at[i] - cycles, crest = Math.round(turn), away = (turn - crest) * gap[i];
+    const wide = Math.max(0.7, Math.min(thick, 0.3 * gap[i]));
+    // Real crests are uneven: the brightness varies slowly along each one.
+    const uneven = 0.72 + 0.28 * SINE[(along[i] * 2.3 + crest * 389) & 1023];
+    const near = away / wide, white = 0.95 * uneven * Math.exp(-near * near);
+    const back = away < 0 ? -away / (4 * wide) : 0;
+    const dark = back ? 0.45 * uneven * back * Math.exp(1 - back) * Math.max(0, 1 + 2 * (turn - crest)) : 0;
+    const total = white + (1 - white) * dark, share = total ? white / total : 0;
+    data[o] = 11 + 244 * share;
+    data[o + 1] = 43 + 212 * share;
+    data[o + 2] = 102 + 153 * share;
+    data[o + 3] = 255 * total;
+  }
+  c.putImageData(pixels, 0, 0);
+  return image;
 }
 
 function scale({ limits, min, max }) {
